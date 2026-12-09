@@ -1,0 +1,67 @@
+<h2>결과 화면 v2: A + B + C의 요약 숫자</h2>
+<p class="subtitle">위: 요약 숫자(C) · 왼쪽: 원본 서류 형광펜(B) · 오른쪽: 전체 항목 표(A). 표의 문제 행은 색을 칠하고 이유를 바로 적음.</p>
+
+<div class="mockup">
+  <div class="mockup-header">S/R 오류 사전 검증기 · KB0007_SR.pdf</div>
+  <div class="mockup-body" style="font-size:12px">
+
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <div style="flex:1;background:#fde;padding:8px;text-align:center"><b style="font-size:20px">3</b><br>오류</div>
+      <div style="flex:1;background:#ffe9c7;padding:8px;text-align:center"><b style="font-size:20px">1</b><br>경고</div>
+      <div style="flex:1;background:#e6f4ea;padding:8px;text-align:center"><b style="font-size:20px">14</b><br>정상</div>
+      <div style="flex:1.4;background:#f2f2f2;padding:8px;font-size:11px">추출: Claude (CLI)<br>6.2초 · $0.011</div>
+    </div>
+
+    <div style="display:flex;gap:10px">
+      <div style="flex:1;border:1px solid #ccc;padding:8px;background:#fafafa;font-family:monospace;font-size:11px;line-height:1.6">
+        <b>SHIPPING INSTRUCTION</b><br>
+        Booking No: KB0007<br>
+        Shipper: HANBIT TRADING CO., LTD.<br>
+        Consignee: SAIGON FOODS JSC<br>
+        Vessel/Voy: <span style="background:#fcc">HANSUNG 2412S</span><br>
+        Port of Loading: BUSAN<br>
+        Port of Discharge: HO CHI MINH<br>
+        Container: <span style="background:#fcc">TCLU1234567</span> / 40HC<br>
+        Seal: KM882341<br>
+        Packages: 1,200 CTNS<br>
+        Gross Weight: 22,400 KGS<br>
+        VGM: <span style="background:#fe9">31,200 KGS</span><br>
+        Description: FROZEN SHRIMP<br>
+        HS Code: <span style="background:#fcc">0306</span><br>
+        Freight: PREPAID
+      </div>
+
+      <div style="flex:1.2">
+        <table style="width:100%;border-collapse:collapse;font-size:11px">
+          <tr style="background:#eee"><th align="left">항목</th><th align="left">값</th><th>상태</th><th align="left">이유</th></tr>
+          <tr style="background:#fde"><td>Vessel/Voy</td><td>HANSUNG 2412S</td><td align="center" style="color:#c00">✗</td><td>부킹은 2413S</td></tr>
+          <tr style="background:#fde"><td>Container 1</td><td>TCLU1234567</td><td align="center" style="color:#c00">✗</td><td>체크숫자는 8이어야 함</td></tr>
+          <tr style="background:#fde"><td>HS Code</td><td>0306</td><td align="center" style="color:#c00">✗</td><td>6자리 미만</td></tr>
+          <tr style="background:#ffe9c7"><td>VGM (C1)</td><td>31,200 kg</td><td align="center" style="color:#d80">⚠</td><td>예상 26,300kg보다 4,900kg 큼</td></tr>
+          <tr><td>Booking No</td><td>KB0007</td><td align="center">✓</td><td></td></tr>
+          <tr><td>Shipper</td><td>HANBIT TRADING</td><td align="center">✓</td><td></td></tr>
+          <tr><td>POL</td><td>KRPUS</td><td align="center">✓</td><td></td></tr>
+          <tr><td>POD</td><td>VNSGN</td><td align="center">✓</td><td></td></tr>
+          <tr><td colspan="4" style="color:#666">… 정상 항목 10개 더</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div style="margin-top:10px">
+      <button class="mock-button">확인 메일 초안</button>
+      <button class="mock-button">B/L 초안 받기</button>
+    </div>
+  </div>
+</div>
+
+<h3 style="margin-top:18px">오른쪽 표의 줄 순서</h3>
+<div class="options">
+  <div class="option" data-choice="problems-first" onclick="toggleSelect(this)">
+    <div class="letter">1</div>
+    <div class="content"><h3>문제 먼저 (위 그림)</h3><p>✗ → ⚠ → ✓ 순서. 할 일이 맨 위에 보임.</p></div>
+  </div>
+  <div class="option" data-choice="document-order" onclick="toggleSelect(this)">
+    <div class="letter">2</div>
+    <div class="content"><h3>서류 순서</h3><p>왼쪽 서류와 같은 줄 순서. 눈으로 맞춰 보기 쉽지만 문제가 흩어짐.</p></div>
+  </div>
+</div>

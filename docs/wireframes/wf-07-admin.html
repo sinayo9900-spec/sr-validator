@@ -1,0 +1,43 @@
+<h2>와이어프레임 7/7 · ① 로그인 + ⑧ 관리</h2>
+<p class="subtitle">마지막 장. 실서비스의 기본 조건(권한, 연동, 데이터 보관)과 검증 기준값 설정. (⑦ 절감 추정은 "가정을 밝히고 보여줌"으로 반영 예정)</p>
+
+<div class="split">
+  <div class="mockup">
+    <div class="mockup-header">① 로그인</div>
+    <div class="mockup-body" style="font-size:12px;text-align:center;padding:20px">
+      <b>S/R 오류 사전 검증기</b><br><br>
+      <input class="mock-input" placeholder="아이디"><br>
+      <input class="mock-input" placeholder="비밀번호" style="margin-top:6px"><br>
+      <button class="mock-button" style="margin-top:8px">로그인</button><br><br>
+      <span style="color:#666;font-size:10px">데모 계정: 담당자 / 관리자 / 조회 전용<br>개인 포트폴리오 프로젝트이며 고려해운(KMTC)과 무관합니다.</span>
+    </div>
+  </div>
+
+  <div class="mockup">
+    <div class="mockup-header">⑧ 관리 (관리자만)</div>
+    <div class="mockup-body" style="font-size:11px;line-height:1.7">
+      <b>사용자·권한</b> · 김서류(담당자) · 이선적(담당자) · 최팀장(관리자) · 정영업(조회 전용) [+ 추가]<br>
+      <b>검증 기준값</b> · VGM 허용 차이 500kg · 컨테이너 자체중량·최대 적재중량 표 [편집] · 기준값마다 출처 메모<br>
+      <b>업무 설정</b> · 마감 경고 2시간(빨강) / 6시간(주황) · 정정 수수료 가정 60,000원<br>
+      <b>AI 설정</b> · 추출: (●) 라우팅 ( ) 사내 BERT만 ( ) Claude만 · 라우팅 기준 τ 0.85 · [오프라인 모드]<br>
+      <b>연동</b> · 부킹 데이터: 가짜 ICC (CSV) · 마지막 동기화 12/14 08:00 [지금 동기화]<br>
+      <b>데이터 보관</b> · 원본 파일 90일 후 삭제 · 화면의 연락처 가리기(park@*** / 010-****-1234) · 수정 이력은 영구 보관
+    </div>
+  </div>
+</div>
+
+<h3 style="margin-top:14px">권한별로 할 수 있는 것</h3>
+<table style="width:100%;border-collapse:collapse;font-size:12px">
+  <tr style="background:#eee"><th align="left">기능</th><th>담당자</th><th>관리자</th><th>조회 전용 (팀장·영업)</th></tr>
+  <tr><td>작업 목록·서류 검토 보기</td><td align="center">✓</td><td align="center">✓</td><td align="center">✓</td></tr>
+  <tr><td>값 수정·경고 확인·화주 연락</td><td align="center">✓</td><td align="center">✓</td><td align="center">-</td></tr>
+  <tr><td>강행 완료 (사유 필수)</td><td align="center">✓</td><td align="center">✓</td><td align="center">-</td></tr>
+  <tr><td>통계 보기</td><td align="center">✓</td><td align="center">✓</td><td align="center">✓</td></tr>
+  <tr><td>학습 후보 승인 · ⑧ 관리</td><td align="center">-</td><td align="center">✓</td><td align="center">-</td></tr>
+</table>
+
+<h3>정해주실 것: 권한을 몇 종류로 둘까</h3>
+<div class="options">
+  <div class="option" data-choice="three" onclick="toggleSelect(this)"><div class="letter">1</div><div class="content"><h3>3종류 (위 표, 추천)</h3><p>담당자 / 관리자 / 조회 전용. 통계를 보는 팀장·영업이 실수로 값을 고치지 않게.</p></div></div>
+  <div class="option" data-choice="two" onclick="toggleSelect(this)"><div class="letter">2</div><div class="content"><h3>2종류</h3><p>담당자 / 관리자만. 더 단순.</p></div></div>
+</div>

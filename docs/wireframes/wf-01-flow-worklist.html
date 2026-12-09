@@ -1,0 +1,65 @@
+<h2>와이어프레임 1/7 · 전체 흐름 + 작업 목록</h2>
+<p class="subtitle">실무 품질 기준으로 넣기로 한 9가지를 화면 7개로 나눴습니다. 이번 장은 전체 흐름과 첫 화면인 작업 목록입니다.</p>
+
+<div class="section">
+  <h3>전체 화면 흐름</h3>
+  <div class="mockup">
+    <div class="mockup-body" style="font-size:12px;line-height:1.9">
+      <b>① 로그인</b> (담당자 / 관리자)<br>
+      &nbsp;&nbsp;↓<br>
+      <b>② 작업 목록</b> ← 이번 장 · 서류 마감 순, 상태별<br>
+      &nbsp;&nbsp;↓ 한 건 클릭<br>
+      <b>③ 서류 검토</b> · 형광펜 + 항목 표 + 값 수정·재검증 + 경고 확인 + AI 자신감 표시<br>
+      &nbsp;&nbsp;├→ <b>④ 수정본 비교</b> (화주가 새 버전을 보냈을 때)<br>
+      &nbsp;&nbsp;├→ <b>⑤ 화주 연락</b> (확인 메일 초안 → 보낸 기록 → 회신 대기)<br>
+      &nbsp;&nbsp;└→ <b>⑥ 수정 이력</b> (AI 원래 값 → 사람이 고친 값, 누가·언제)<br>
+      <b>⑦ 통계</b> · 화주별 오류 빈도 &nbsp;&nbsp; <b>⑧ 관리</b> · 사용자·권한, 데이터 보관, 연동(가짜 ICC)
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>② 작업 목록</h3>
+  <div class="mockup">
+    <div class="mockup-header">S/R 오류 사전 검증기</div>
+    <div class="mockup-body" style="font-size:12px">
+      <div class="mock-nav">작업 목록 | 통계 | 수정 이력 | 관리 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 👤 김서류 (담당자)</div>
+
+      <div style="display:flex;gap:8px;margin:10px 0">
+        <div style="flex:1;background:#fde;padding:8px;text-align:center"><b style="font-size:18px">4</b><br>오늘 마감</div>
+        <div style="flex:1;background:#eef;padding:8px;text-align:center"><b style="font-size:18px">7</b><br>검토 대기</div>
+        <div style="flex:1;background:#ffe9c7;padding:8px;text-align:center"><b style="font-size:18px">3</b><br>화주 확인 중</div>
+        <div style="flex:1;background:#e6f4ea;padding:8px;text-align:center"><b style="font-size:18px">12</b><br>완료</div>
+      </div>
+
+      <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center">
+        <input class="mock-input" placeholder="부킹번호·화주 검색" style="flex:2">
+        <div class="placeholder" style="flex:1;padding:4px">상태: 전체 ▾</div>
+        <div class="placeholder" style="flex:1;padding:4px">선명/항차 ▾</div>
+        <div class="placeholder" style="flex:1;padding:4px">정렬: 마감 순 ▾</div>
+        <button class="mock-button">+ 새 S/R 등록</button>
+      </div>
+
+      <table style="width:100%;border-collapse:collapse;font-size:11px">
+        <tr style="background:#eee">
+          <th align="left">마감</th><th align="left">부킹</th><th align="left">선명/항차</th><th align="left">화주</th><th align="left">구간</th><th>형식</th><th>검사 결과</th><th align="left">상태</th><th align="left">담당</th><th>버전</th>
+        </tr>
+        <tr><td style="color:#c00"><b>2시간 후</b></td><td>KB0007</td><td>SEA PIONEER 2413S</td><td>HANBIT TRADING</td><td>KRPUS→VNSGN</td><td align="center">PDF</td><td align="center"><span style="color:#c00">✗3</span> <span style="color:#d80">⚠1</span></td><td>검토 대기</td><td>김서류</td><td align="center">v1</td></tr>
+        <tr><td style="color:#c00"><b>2시간 후</b></td><td>KB0011</td><td>SEA PIONEER 2413S</td><td>DAEHAN PETROCHEM</td><td>KRPUS→THLCH</td><td align="center">엑셀</td><td align="center"><span style="color:#d80">⚠1</span></td><td>화주 확인 중</td><td>김서류</td><td align="center">v2</td></tr>
+        <tr><td style="color:#d80">5시간 후</td><td>KB0015</td><td>BLUE HARMONY 0127N</td><td>MIRAE AUTO PARTS</td><td>KRINC→CNSHA</td><td align="center">메일</td><td align="center">✓</td><td>검토 대기</td><td>이선적</td><td align="center">v1</td></tr>
+        <tr><td>내일 10:00</td><td>KB0018</td><td>BLUE HARMONY 0127N</td><td>SEOUL COSMETIC</td><td>KRPUS→HKHKG</td><td align="center">PDF</td><td align="center"><span style="color:#c00">✗1</span></td><td>검토 대기</td><td>-</td><td align="center">v1</td></tr>
+        <tr style="color:#999"><td>어제</td><td>KB0003</td><td>OCEAN DAWN 2411S</td><td>HANBIT TRADING</td><td>KRPUS→SGSIN</td><td align="center">PDF</td><td align="center">✓</td><td>완료</td><td>김서류</td><td align="center">v2</td></tr>
+      </table>
+      <div style="color:#666;margin-top:6px">행 클릭 → ③ 서류 검토 · 마감 2시간 이내는 빨강, 6시간 이내는 주황 · 완료 건은 흐리게</div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>확인할 것</h3>
+  <div class="options" data-multiselect>
+    <div class="option" data-choice="ok" onclick="toggleSelect(this)"><div class="letter">1</div><div class="content"><h3>이대로 좋음</h3><p>다음 장(③ 서류 검토)으로</p></div></div>
+    <div class="option" data-choice="cutoff-by-vessel" onclick="toggleSelect(this)"><div class="letter">2</div><div class="content"><h3>선박(항차)별로 묶어 보기 추가</h3><p>같은 배에 실리는 S/R을 한 묶음으로. 실제로 서류 마감이 항차 단위라 묶어 보는 게 자연스러울 수 있음</p></div></div>
+    <div class="option" data-choice="assign" onclick="toggleSelect(this)"><div class="letter">3</div><div class="content"><h3>담당자 배정 기능 추가</h3><p>담당이 없는 건(“-”)을 내가 가져가기 / 다른 사람에게 넘기기</p></div></div>
+  </div>
+</div>

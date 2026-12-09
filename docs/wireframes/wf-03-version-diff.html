@@ -1,0 +1,33 @@
+<h2>와이어프레임 3/7 · ④ 수정본 비교</h2>
+<p class="subtitle">화주가 고친 S/R(v2)을 다시 보냈을 때. 무엇이 바뀌었고, 오류가 해결됐는지 한눈에. (③의 [검토 완료]는 "사유 남기고 강행 가능"으로 반영 예정)</p>
+
+<div class="mockup">
+  <div class="mockup-header">← 서류 검토 &nbsp;|&nbsp; KB0007 · 수정본 비교</div>
+  <div class="mockup-body" style="font-size:12px">
+
+    <div style="margin-bottom:8px">비교: <span class="placeholder" style="padding:2px 8px">v1 (12/14 09:10 · PDF) ▾</span> → <span class="placeholder" style="padding:2px 8px">v2 (12/14 13:42 · 메일) ▾</span> &nbsp; <label><input type="checkbox" checked> 바뀐 항목만 보기</label></div>
+
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <div style="flex:1;background:#e6f4ea;padding:6px;text-align:center"><b style="font-size:18px">2</b><br>해결된 오류</div>
+      <div style="flex:1;background:#fde;padding:6px;text-align:center"><b style="font-size:18px">1</b><br>새로 생긴 오류</div>
+      <div style="flex:1;background:#ffe9c7;padding:6px;text-align:center"><b style="font-size:18px">0</b><br>남은 경고</div>
+      <div style="flex:1;background:#f2f2f2;padding:6px;text-align:center"><b style="font-size:18px">4</b><br>바뀐 항목</div>
+    </div>
+
+    <table style="width:100%;border-collapse:collapse;font-size:11px">
+      <tr style="background:#eee"><th align="left">항목</th><th align="left">v1</th><th align="left">v2</th><th align="left">결과</th></tr>
+      <tr><td>Container 1</td><td><s>TCLU1234567</s> <span style="color:#c00">✗</span></td><td><b>TCLU1234568</b> ✓</td><td style="color:#060">오류 해결 (체크숫자)</td></tr>
+      <tr><td>HS Code</td><td><s>0306</s> <span style="color:#c00">✗</span></td><td><b>030617</b> ✓</td><td style="color:#060">오류 해결 (자릿수)</td></tr>
+      <tr><td>VGM (C1)</td><td><s>31,200 kg</s> <span style="color:#d80">⚠</span></td><td><b>26,250 kg</b> ✓</td><td style="color:#060">경고 해결</td></tr>
+      <tr style="background:#fde"><td>Packages</td><td>1,200 CTNS ✓</td><td><b>1,250 CTNS</b> <span style="color:#c00">✗</span></td><td style="color:#c00">새 오류: 컨테이너별 합계 1,200과 다름</td></tr>
+    </table>
+    <div style="color:#666;margin-top:6px">사람이 v1에서 직접 고친 값(예: 선명/항차)은 v2 값과 다르면 따로 알림 · [v2로 검토 계속] 버튼으로 ③에 돌아감</div>
+  </div>
+</div>
+
+<h3>정해주실 것: 새 버전이 들어왔을 때 어떤 건에 붙일까</h3>
+<div class="options">
+  <div class="option" data-choice="auto-confirm" onclick="toggleSelect(this)"><div class="letter">1</div><div class="content"><h3>부킹번호로 자동 연결 + 확인 한 번 (추천)</h3><p>"KB0007의 v2로 등록할까요?" 확인 후 연결. 부킹번호를 못 읽으면 직접 고르게 함.</p></div></div>
+  <div class="option" data-choice="auto" onclick="toggleSelect(this)"><div class="letter">2</div><div class="content"><h3>완전 자동</h3><p>부킹번호가 같으면 묻지 않고 새 버전으로. 빠르지만 부킹번호를 잘못 읽으면 엉뚱한 건에 붙음.</p></div></div>
+  <div class="option" data-choice="manual" onclick="toggleSelect(this)"><div class="letter">3</div><div class="content"><h3>수동</h3><p>담당자가 ③ 화면에서 [새 버전 올리기]로만 등록.</p></div></div>
+</div>

@@ -1,0 +1,67 @@
+<h2>와이어프레임 2/7 · ③ 서류 검토</h2>
+<p class="subtitle">작업 목록에서 한 건을 누르면 열리는 화면. 확정한 v2 배치에 값 수정·재검증, 경고 확인, AI 자신감 표시, 상태 처리를 더했습니다. (작업 목록에는 항차별 묶어 보기·담당자 배정 반영 예정)</p>
+
+<div class="mockup">
+  <div class="mockup-header">← 작업 목록 &nbsp;|&nbsp; KB0007 · SEA PIONEER 2413S · KRPUS→VNSGN · 화주 HANBIT TRADING</div>
+  <div class="mockup-body" style="font-size:12px">
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div>상태 <b>검토 대기</b> · 담당 김서류 ▾ · 버전 <b>v1</b> ▾ · <span style="color:#c00"><b>서류 마감 2시간 후</b></span></div>
+      <div><span class="placeholder" style="padding:3px 8px">④ 수정본 비교</span> <span class="placeholder" style="padding:3px 8px">⑤ 화주 연락 (0)</span> <span class="placeholder" style="padding:3px 8px">⑥ 수정 이력 (2)</span></div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <div style="flex:1;background:#fde;padding:6px;text-align:center"><b style="font-size:18px">2</b><br>오류</div>
+      <div style="flex:1;background:#ffe9c7;padding:6px;text-align:center"><b style="font-size:18px">1</b><br>경고</div>
+      <div style="flex:1;background:#e6f4ea;padding:6px;text-align:center"><b style="font-size:18px">15</b><br>정상</div>
+      <div style="flex:1.5;background:#f2f2f2;padding:6px;font-size:11px">추출: BERT (사내) · 0.4초 · 0원<br>자신감 낮은 항목 1개</div>
+    </div>
+
+    <div style="display:flex;gap:10px">
+      <div style="flex:1;border:1px solid #ccc;padding:8px;background:#fafafa;font-family:monospace;font-size:11px;line-height:1.6">
+        <div style="font-family:sans-serif;color:#666;margin-bottom:4px">원본 · <u>텍스트</u> | 원본 파일</div>
+        <b>SHIPPING INSTRUCTION</b><br>
+        Booking No: KB0007<br>
+        Shipper: HANBIT TRADING CO., LTD.<br>
+        Consignee: <span style="border-bottom:2px dashed #66f">SAIGON FOODS JSC</span><br>
+        Vessel/Voy: <span style="background:#cfc">SEA PIONEER 2413S</span><br>
+        Container: <span style="background:#fcc">TCLU1234567</span> / 40HC<br>
+        Gross Weight: 22,400 KGS<br>
+        VGM: <span style="background:#fe9">31,200 KGS</span><br>
+        HS Code: <span style="background:#fcc">0306</span>
+      </div>
+
+      <div style="flex:1.4">
+        <div style="font-size:11px;color:#666;margin-bottom:4px">정렬: (●) 문제 먼저 ( ) 서류 순서</div>
+        <table style="width:100%;border-collapse:collapse;font-size:11px">
+          <tr style="background:#eee"><th align="left">항목</th><th align="left">값</th><th>상태</th><th align="left">이유 / 처리</th></tr>
+          <tr style="background:#fde"><td>Container 1</td><td>TCLU1234567 ✏️</td><td align="center" style="color:#c00">✗</td><td>체크숫자는 8이어야 함</td></tr>
+          <tr style="background:#fde"><td>HS Code</td>
+            <td><input class="mock-input" value="030617" style="width:70px;font-size:11px"> <button class="mock-button" style="font-size:10px;padding:1px 6px">저장 후 재검사</button></td>
+            <td align="center" style="color:#c00">✗</td><td>6자리 미만 · <i>수정 중</i></td></tr>
+          <tr style="background:#ffe9c7"><td>VGM (C1)</td><td>31,200 kg</td><td align="center" style="color:#d80">⚠</td>
+            <td>예상 26,300kg보다 4,900kg 큼<br><button class="mock-button" style="font-size:10px;padding:1px 6px">확인함…</button> → 사유 입력 (예: 실측 계량표 확인)</td></tr>
+          <tr style="background:#e6f4ea"><td>Vessel/Voy</td><td>SEA PIONEER 2413S</td><td align="center">✓</td><td style="color:#060">김서류가 2412S→2413S 수정 (화주 전화 확인)</td></tr>
+          <tr><td>Consignee</td><td>SAIGON FOODS JSC <span title="AI 자신감 낮음" style="color:#66f">◐ 0.62</span></td><td align="center">✓</td><td style="color:#66f">AI 자신감 낮음 → 원문 확인 권장</td></tr>
+          <tr><td colspan="4" style="color:#666">… 정상 항목 13개 더 · 모든 값은 ✏️ 눌러 수정 가능</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+      <button class="mock-button">⑤ 확인 메일 초안</button>
+      <button class="mock-button">B/L 초안 미리보기</button>
+      <button class="mock-button" style="opacity:.45">검토 완료</button>
+      <span style="color:#c00;font-size:11px">오류 2건 · 확인 안 된 경고 1건이 남아 있어 완료할 수 없음</span>
+    </div>
+  </div>
+</div>
+
+<p style="font-size:12px;color:#666">범례: 빨강 = 오류, 노랑 = 경고, 초록 = 사람이 고쳐서 해결, 파란 점선·◐ = AI 자신감 낮음(2단계 BERT부터 표시). 원본 탭은 "텍스트 / 원본 파일(PDF 미리보기)" 전환.</p>
+
+<h3>정해주실 것: [검토 완료] 규칙</h3>
+<div class="options">
+  <div class="option" data-choice="strict" onclick="toggleSelect(this)"><div class="letter">1</div><div class="content"><h3>엄격 (그림대로, 추천)</h3><p>오류 0건 + 모든 경고 "확인함" 처리가 돼야 완료 가능. B/L 정정 방지라는 목적과 맞음.</p></div></div>
+  <div class="option" data-choice="override" onclick="toggleSelect(this)"><div class="letter">2</div><div class="content"><h3>사유 남기고 강행 가능</h3><p>마감이 급하면 오류가 남아도 사유를 적고 완료. 현실적이지만 이력에 "강행"이 남음.</p></div></div>
+  <div class="option" data-choice="role" onclick="toggleSelect(this)"><div class="letter">3</div><div class="content"><h3>강행은 관리자만</h3><p>담당자는 1번 규칙, 관리자는 2번처럼 강행 가능. 권한 기능과 연결.</p></div></div>
+</div>

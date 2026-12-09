@@ -1,0 +1,41 @@
+<h2>와이어프레임 5/7 · ⑥ 수정 이력</h2>
+<p class="subtitle">누가·언제·무엇을·왜 바꿨는지 남는 감사 기록. 이 기록이 AI 학습 데이터가 되는 피드백 루프. (⑤ 메일은 "메일 앱으로 열기 + 기록"으로 반영 예정)</p>
+
+<div class="mockup">
+  <div class="mockup-header">수정 이력 (전체) · 각 서류의 ③ 화면에서는 그 건의 이력만 보임</div>
+  <div class="mockup-body" style="font-size:12px">
+
+    <div style="display:flex;gap:6px;margin-bottom:8px">
+      <div class="placeholder" style="flex:1;padding:4px">기간: 최근 7일 ▾</div>
+      <div class="placeholder" style="flex:1;padding:4px">담당자: 전체 ▾</div>
+      <div class="placeholder" style="flex:1;padding:4px">종류: 전체 ▾</div>
+      <input class="mock-input" placeholder="부킹번호" style="flex:1">
+      <button class="mock-button">CSV 내보내기</button>
+    </div>
+
+    <table style="width:100%;border-collapse:collapse;font-size:11px">
+      <tr style="background:#eee"><th align="left">시각</th><th align="left">사람</th><th align="left">부킹</th><th align="left">종류</th><th align="left">항목</th><th align="left">이전 값</th><th align="left">새 값</th><th align="left">사유</th></tr>
+      <tr style="background:#fde"><td>12/14 15:20</td><td>이선적</td><td>KB0011</td><td><b>강행 완료</b></td><td>-</td><td>오류 1</td><td>완료</td><td>마감 임박, 화주 구두 확인</td></tr>
+      <tr><td>12/14 13:45</td><td>시스템</td><td>KB0007</td><td>새 버전</td><td>-</td><td>v1</td><td>v2</td><td>부킹번호로 연결 (김서류 확인)</td></tr>
+      <tr><td>12/14 11:02</td><td>김서류</td><td>KB0007</td><td>경고 확인</td><td>VGM (C1)</td><td>⚠</td><td>확인함</td><td>실측 계량표 확인</td></tr>
+      <tr style="background:#eef"><td>12/14 09:31</td><td>김서류</td><td>KB0007</td><td>AI 추출 수정</td><td>Vessel/Voy</td><td>HANSUNG 2412S <span style="color:#66f">(AI)</span></td><td>SEA PIONEER 2413S</td><td>화주 전화 확인</td></tr>
+      <tr style="background:#eef"><td>12/14 09:28</td><td>김서류</td><td>KB0007</td><td>AI 추출 수정</td><td>Consignee</td><td>SAIGON FOOD <span style="color:#66f">(AI)</span></td><td>SAIGON FOODS JSC</td><td>원문 대조 (AI가 잘못 읽음)</td></tr>
+    </table>
+    <div style="color:#666;margin-top:6px">기록은 추가만 가능, 수정·삭제 불가 · 강행 완료는 빨강으로 강조</div>
+
+    <div style="margin-top:12px;border:1px solid #ccd;padding:8px;background:#f7f7ff">
+      <b>AI 학습 데이터</b> (관리자)<br>
+      이번 주 AI 추출 수정 <b>23건</b> · 그중 "AI가 잘못 읽음" <b>9건</b> / "서류 자체 오류" 14건<br>
+      AI가 자주 틀리는 항목: Consignee 4 · Seal No 3 · Packages 2<br>
+      <button class="mock-button" style="margin-top:4px">학습 후보 검토하기 (9건)</button>
+      <span style="color:#666">→ 관리자가 승인한 것만 다음 학습(지식 증류 데이터)에 포함</span>
+    </div>
+  </div>
+</div>
+
+<h3>정해주실 것: 사람이 고친 값을 학습에 어떻게 넣을까</h3>
+<div class="options">
+  <div class="option" data-choice="admin-approve" onclick="toggleSelect(this)"><div class="letter">1</div><div class="content"><h3>관리자 승인 후 포함 (그림대로, 추천)</h3><p>사람도 틀리게 고칠 수 있으니 승인한 것만 학습. 수정할 때 "AI가 잘못 읽음 / 서류 자체 오류"를 고르게 해서 AI 실수만 후보로.</p></div></div>
+  <div class="option" data-choice="auto" onclick="toggleSelect(this)"><div class="letter">2</div><div class="content"><h3>자동 포함</h3><p>"AI가 잘못 읽음"으로 표시된 수정은 바로 학습 데이터로. 빠르지만 잘못된 수정이 섞일 수 있음.</p></div></div>
+  <div class="option" data-choice="none" onclick="toggleSelect(this)"><div class="letter">3</div><div class="content"><h3>학습에는 안 씀</h3><p>감사 기록으로만. 피드백 루프 이야기는 빠짐.</p></div></div>
+</div>

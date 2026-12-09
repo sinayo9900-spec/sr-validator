@@ -1,0 +1,38 @@
+<h2>와이어프레임 6/7 · ⑦ 통계</h2>
+<p class="subtitle">팀장·영업·고객서비스가 보는 화면. 어떤 화주가 어떤 오류를 자주 내는지, 이 도구가 얼마나 일을 줄였는지. (⑥ 학습 반영은 "관리자 승인 후 포함"으로 반영 예정)</p>
+
+<div class="mockup">
+  <div class="mockup-header">통계 · 기간: 최근 4주 ▾ · 항로: 전체 ▾</div>
+  <div class="mockup-body" style="font-size:12px">
+
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <div style="flex:1;background:#f2f2f2;padding:6px;text-align:center"><b style="font-size:18px">412</b><br>처리한 S/R</div>
+      <div style="flex:1;background:#fde;padding:6px;text-align:center"><b style="font-size:18px">137</b><br>발행 전에 잡은 오류</div>
+      <div style="flex:1;background:#e6f4ea;padding:6px;text-align:center"><b style="font-size:18px">약 822만 원</b><br>정정 비용 절감 추정*</div>
+      <div style="flex:1;background:#eef;padding:6px;text-align:center"><b style="font-size:18px">81%</b><br>사내 AI로만 처리</div>
+      <div style="flex:1;background:#ffe9c7;padding:6px;text-align:center"><b style="font-size:18px">3</b><br>강행 완료</div>
+    </div>
+    <div style="font-size:10px;color:#666;margin-bottom:10px">* 잡은 오류 137건 × B/L 정정 수수료 6만 원(공개 요금표 기준 가정). 가정값은 ⑧ 관리에서 바꿀 수 있음</div>
+
+    <div style="display:flex;gap:10px;margin-bottom:10px">
+      <div class="placeholder" style="flex:1;height:110px;display:flex;align-items:center;justify-content:center;text-align:center">[막대] 화주별 오류율 상위 10<br>(클릭하면 그 화주 건만 작업 목록에)</div>
+      <div class="placeholder" style="flex:1;height:110px;display:flex;align-items:center;justify-content:center;text-align:center">[막대] 오류 종류별 건수<br>VGM · 부킹 불일치 · HS 코드 …</div>
+      <div class="placeholder" style="flex:1;height:110px;display:flex;align-items:center;justify-content:center;text-align:center">[선] 주별 오류율 추이<br>+ 평균 검토 시간</div>
+    </div>
+
+    <table style="width:100%;border-collapse:collapse;font-size:11px">
+      <tr style="background:#eee"><th align="left">화주</th><th>S/R</th><th>오류율</th><th align="left">가장 잦은 오류</th><th>평균 회신</th><th></th></tr>
+      <tr><td>DAEHAN PETROCHEM</td><td align="center">38</td><td align="center" style="color:#c00">47%</td><td>VGM 차이</td><td align="center">3.1시간</td><td><button class="mock-button" style="font-size:10px;padding:1px 6px">영업 담당에게 공유</button></td></tr>
+      <tr><td>HANBIT TRADING</td><td align="center">52</td><td align="center">31%</td><td>HS 코드 자릿수</td><td align="center">1.2시간</td><td><button class="mock-button" style="font-size:10px;padding:1px 6px">영업 담당에게 공유</button></td></tr>
+      <tr><td>MIRAE AUTO PARTS</td><td align="center">44</td><td align="center">9%</td><td>-</td><td align="center">0.8시간</td><td></td></tr>
+    </table>
+    <div style="color:#666;margin-top:6px">"영업 담당에게 공유" = 화주별 오류 요약 메일 초안 (⑤와 같은 방식: 메일 앱으로 열기)</div>
+  </div>
+</div>
+
+<h3>정해주실 것: "정정 비용 절감 추정"을 보여줄까</h3>
+<div class="options">
+  <div class="option" data-choice="show-with-assumption" onclick="toggleSelect(this)"><div class="letter">1</div><div class="content"><h3>가정을 밝히고 보여줌 (그림대로, 추천)</h3><p>면접에서 "효과를 숫자로" 말할 수 있음. 가정(건당 수수료)을 화면에 적고 바꿀 수 있게 해서 과장 논란을 피함.</p></div></div>
+  <div class="option" data-choice="time-only" onclick="toggleSelect(this)"><div class="letter">2</div><div class="content"><h3>돈 대신 시간만</h3><p>"잡은 오류 수, 평균 검토 시간"만. 보수적이지만 임팩트가 약함.</p></div></div>
+  <div class="option" data-choice="hide" onclick="toggleSelect(this)"><div class="letter">3</div><div class="content"><h3>효과 숫자 없음</h3><p>화주별 통계만.</p></div></div>
+</div>
