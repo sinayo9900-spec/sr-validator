@@ -254,6 +254,8 @@ def test_propose_case_raw_booking_normalised(conn, tmp_path):
     assert c.drafts[-1].payload["raw"]["booking_no"] == "KB0001"
 
 
-def test_short_strings_not_seen(ctx_A):
-    run_tool(ctx_A, "lookup_booking", {"booking_no": "KB0001"})
-    assert "" not in ctx_A.seen_values and "V" not in ctx_A.seen_values and "V 1E" in ctx_A.seen_values
+def test_short_strings_not_seen(conn, tmp_path):
+    c = make(conn, tmp_path)
+    c.bookings = {"KB0001": Booking("KB0001", "V", A, "KR", "", {}, "2026-12-14T16:00")}
+    assert run_tool(c, "lookup_booking", {"booking_no": "KB0001"}).ok
+    assert not ({"", "V", "KR"} & c.seen_values) and "KB0001" in c.seen_values
