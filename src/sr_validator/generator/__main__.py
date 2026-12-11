@@ -15,7 +15,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--n", type=int, default=12)
     p.add_argument("--seed", type=int, default=7)
-    p.add_argument("--error-rate", type=float, default=0.0)
+    p.add_argument("--error-rate", type=float, default=0.67)
     p.add_argument("--out", type=Path, default=Path("data/demo"))
     a = p.parse_args()
     rng = random.Random(a.seed)

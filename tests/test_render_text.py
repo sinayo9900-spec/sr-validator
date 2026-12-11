@@ -54,3 +54,14 @@ def test_cli_writes_demo_set(tmp_path):
     assert json.loads((tmp_path / "truth.jsonl").read_text(encoding="utf-8").splitlines()[0])["id"] == "0001"
     assert (tmp_path / "bookings.csv").exists()
     assert len([f for f in tmp_path.iterdir() if f.suffix in (".pdf", ".xlsx", ".txt")]) == 4
+
+
+@pytest.mark.parametrize("kind", ["table", "letter", "email", "xlsx"])
+def test_weight_string_roundtrips(kind, tmp_path):
+    from sr_validator.normalize import weight_kg
+    sr, _ = make_case(random.Random(5))
+    s = render._val(sr, "total_gross_weight_kg", kind)
+    assert weight_kg(s) == pytest.approx(sr.total_gross_weight_kg)
+    p = tmp_path / "a.txt"
+    p.write_text(render.render_email(sr) if kind == "email" else s, encoding="utf-8")
+    assert s in file_to_text(p)
