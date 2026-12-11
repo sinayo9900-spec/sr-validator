@@ -1,0 +1,108 @@
+"""검토 화면용 순수 함수(Streamlit 없음): 행 만들기·정렬·형광펜·mailto."""
+import html
+import re
+from dataclasses import dataclass
+from typing import Literal
+from urllib.parse import quote
+
+from sr_validator.schema import ShippingRequest
+from sr_validator.workflow import ReviewState
+
+Status = Literal["ok", "error", "warning", "fixed", "acked"]
+LABELS = {"booking_no": "Booking No.", "vessel_voyage": "Vessel / Voyage", "shipper": "Shipper",
+          "consignee": "Consignee", "notify": "Notify Party", "pol": "POL", "pod": "POD",
+          "place_of_delivery": "Place of Delivery", "package_unit": "Package Unit",
+          "total_packages": "Total Packages", "description": "Description", "hs_code": "HS Code",
+          "total_gross_weight_kg": "Total Gross Weight (kg)", "measurement_cbm": "Measurement (CBM)",
+          "dangerous_goods": "Dangerous Goods", "un_number": "UN No.", "freight_term": "Freight Term"}
+_ORDER = {"error": 0, "warning": 1, "fixed": 2, "acked": 2, "ok": 3}
+_COLORS = {"error": "#fcc", "warning": "#fe9", "fixed": "#cfc"}
+
+
+@dataclass
+class Row:
+    field: str
+    label: str
+    value: str
+    status: Status
+    reason: str
+    confidence: float | None = None  # 1단계에서는 항상 None
+
+
+def _s(v) -> str:
+    return "" if v is None else str(v)
+
+
+def _under(path: str, field: str) -> bool:
+    return path == field or path.startswith(field + ".") or path.startswith(field + "[")
+
+
+def row_issues(state: ReviewState, field: str) -> list:
+    return [i for i in state.issues if _under(i.field, field)]
+
+
+def build_rows(state: ReviewState, names: dict[str, str] | None = None) -> list[Row]:
+    names, sr = names or {}, state.sr
+    scalar = {f: (f, LABELS[f], _s(getattr(sr, f))) for f in LABELS}
+    head = [scalar[f] for f in ("booking_no", "vessel_voyage", "shipper", "consignee", "notify",
+                                "pol", "pod", "place_of_delivery")]
+    cont = [(f"containers[{n}]", f"Container {n + 1}",
+             " / ".join(_s(x) for x in (c.no, c.type, c.seal_no, c.packages, c.gross_weight_kg, c.vgm_kg)
+                        if x is not None)) for n, c in enumerate(sr.containers)]
+    if any(i.field == "containers" for i in state.issues):  # 컨테이너 수량 등 목록 전체 문제
+        cont.insert(0, ("containers", "Containers", f"{len(sr.containers)}개"))
+    tail = [v for k, v in scalar.items() if v not in head]  # 서류 순서: 헤더 → 컨테이너 → 화물
+    rows = []
+    for f, label, value in head + cont + tail:
+        iss = row_issues(state, f)
+        errs = [i for i in iss if i.severity == "error"]
+        warns = [i for i in iss if i.severity == "warning"]
+        acked = [i for i in warns if (i.code, i.field) in state.acked]
+        edits = [h for k, h in state.edits.items() if _under(k, f)]
+        if errs:
+            status, reason = "error", " / ".join(i.message for i in errs)
+        elif len(acked) < len(warns):
+            status, reason = "warning", " / ".join(i.message for i in warns if i not in acked)
+        elif acked:
+            status = "acked"
+            reason = " / ".join(f"{names.get(state.acked[(i.code, i.field)].username, state.acked[(i.code, i.field)].username)} 확인: "
+                                f"{state.acked[(i.code, i.field)].reason}" for i in acked)
+        elif edits:
+            status = "fixed"
+            reason = " / ".join(f"{names.get(h.username, h.username)}가 {h.old_value}→{h.new_value} 수정 ({h.reason})"
+                                for h in edits)
+        else:
+            status, reason = "ok", ""
+        rows.append(Row(f, label, value, status, reason, None))
+    return rows
+
+
+def sort_rows(rows: list[Row], mode: Literal["problems_first", "document"]) -> list[Row]:
+    return sorted(rows, key=lambda r: _ORDER[r.status]) if mode == "problems_first" else list(rows)
+
+
+def highlight(text: str, marks: dict[str, Literal["error", "warning", "fixed"]]) -> str:
+    esc = {html.escape(k): v for k, v in marks.items() if k}
+    out = html.escape(text)
+    if not esc:
+        return out
+    pat = re.compile("|".join(re.escape(k) for k in sorted(esc, key=len, reverse=True)))
+    return pat.sub(lambda m: f'<mark style="background:{_COLORS[esc[m.group(0)]]}">{m.group(0)}</mark>', out)
+
+
+def marks_for(state: ReviewState, rows: list[Row]) -> dict[str, str]:
+    """원문에서 찾을 값 → 상태. 고친 항목은 원문에 남은 옛 값을 표시한다."""
+    out = {}
+    for r in rows:
+        if r.status in ("error", "warning"):
+            out[r.value.split(" / ")[0] if r.field.startswith("containers") else r.value] = r.status
+        elif r.status == "fixed":
+            for k, h in state.edits.items():
+                if _under(k, r.field) and h.old_value:
+                    out[h.old_value] = "fixed"
+    out.pop("", None)
+    return out
+
+
+def mailto_link(to: str, subject: str, body: str) -> str:
+    return f"mailto:{quote(to, safe='@,')}?subject={quote(subject)}&body={quote(body)}"

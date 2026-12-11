@@ -1,0 +1,71 @@
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+from urllib.parse import unquote
+
+import pytest
+
+from sr_validator import workflow as wf
+from sr_validator.outputs import bl_draft
+from sr_validator.schema import load_bookings
+from sr_validator.store import connect, find_user, list_cases
+from sr_validator.view import Row, build_rows, highlight, mailto_link, sort_rows
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+from seed_demo import seed  # noqa: E402
+
+
+def R(status):
+    return Row("f", "F", "v", status, "", None)
+
+
+def test_highlight_escapes():
+    out = highlight("<b>Vessel: X 1S</b>", {"X 1S": "error"})
+    assert "&lt;b&gt;" in out and "<mark" in out and "<b>" not in out
+
+
+def test_highlight_ignores_missing():
+    assert highlight("abc", {"zzz": "error"}) == "abc"
+
+
+def test_sort_problems_first():
+    rows = [R("ok"), R("warning"), R("error"), R("fixed"), R("acked")]
+    assert [r.status for r in sort_rows(rows, "problems_first")] == ["error", "warning", "fixed", "acked", "ok"]
+    assert sort_rows(rows, "document") == rows
+
+
+def test_mailto():
+    m = mailto_link("a@b.c", "[KB1] 확인", "1줄\n2줄")
+    assert m.startswith("mailto:a@b.c?subject=") and "%0A" in m and "\n" not in m
+    assert unquote(m).endswith("1줄\n2줄")
+
+
+@pytest.fixture
+def env(demo, tmp_path):
+    seed(tmp_path / "t.db", demo, datetime.now(UTC))
+    conn = connect(tmp_path / "t.db")
+    return conn, load_bookings(demo / "bookings.csv"), find_user(conn, "damdang"), list_cases(conn)[0]
+
+
+def test_build_rows_fixed(env):
+    conn, bk, u, case = env
+    wf.edit_value(conn, case.id, "hs_code", "0306", "t", "ai_misread", u, bookings=bk)
+    st = wf.edit_value(conn, case.id, "hs_code", "030617", "원문 대조", "ai_misread", u, bookings=bk)
+    row = next(r for r in build_rows(st, {"damdang": "김서류"}) if r.field == "hs_code")
+    assert row.status == "fixed" and "0306" in row.reason and "030617" in row.reason
+    assert "김서류" in row.reason and row.confidence is None
+
+
+def test_build_rows_error_and_containers(env):
+    conn, bk, u, case = env
+    st = wf.edit_value(conn, case.id, "hs_code", "0306", "t", "ai_misread", u, bookings=bk)
+    rows = build_rows(st)
+    assert next(r for r in rows if r.field == "hs_code").status == "error"
+    assert [r.label for r in rows if r.label.startswith("Container ")] == \
+        [f"Container {i + 1}" for i in range(len(st.sr.containers))]
+
+
+def test_string_edited_weight_still_renders_bl(env):
+    conn, bk, u, case = env
+    st = wf.edit_value(conn, case.id, "total_gross_weight_kg", "24500", "t", "doc_error", u, bookings=bk)
+    assert "24,500" in bl_draft(st.sr)

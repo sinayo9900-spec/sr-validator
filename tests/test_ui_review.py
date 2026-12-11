@@ -1,0 +1,114 @@
+import os
+from datetime import UTC, datetime
+
+import pytest
+
+from sr_validator import outputs
+from sr_validator import workflow as wf
+from sr_validator.extract.claude_cli import ExtractionError
+from sr_validator.schema import load_bookings
+from sr_validator.store import connect, find_user, list_cases, list_history
+from test_ui_worklist import app, login  # noqa: F401
+
+
+def _db():
+    return connect(os.environ["SRV_DB"])
+
+
+def _bk():
+    from sr_validator import ui_common
+    return ui_common.load_bookings_default()
+
+
+def _open(at, cid):
+    at.session_state["case_id"] = cid
+    return at.switch_page("screens/review.py").run()
+
+
+def _tile(at, label):
+    return int(next(m for m in at.metric if m.label == label).value)
+
+
+def _case_with_hs_error(user="damdang"):
+    conn = _db()
+    case = list_cases(conn)[0]
+    wf.edit_value(conn, case.id, "hs_code", "0306", "t", "ai_misread", find_user(conn, user), bookings=_bk())
+    return case.id
+
+
+def test_review_edit_flow(app):  # noqa: F811
+    cid = _case_with_hs_error()
+    at = login(app())
+    at = _open(at, cid)
+    assert not at.exception
+    before = _tile(at, "오류")
+    next(b for b in at.button if b.key == "edit_hs_code").click()
+    at.run()
+    at.text_input(key="new_value").set_value("030617")
+    at.text_input(key="edit_reason").set_value("원문 대조")
+    next(b for b in at.button if b.label == "저장 후 재검사").click()
+    at.run()
+    assert not at.exception
+    assert _tile(at, "오류") == before - 1
+
+
+def test_review_force_complete(app):  # noqa: F811
+    cid = _case_with_hs_error()
+    at = _open(login(app()), cid)
+    next(b for b in at.button if b.label == "검토 완료").click()
+    at.run()
+    assert any("남아 있습니다" in w.value for w in at.warning)
+    at.text_input(key="force_reason").set_value("화주 확인 예정")
+    next(b for b in at.button if b.label == "사유 남기고 완료").click()
+    at.run()
+    assert not at.exception
+    conn = _db()
+    from sr_validator.store import get_case
+    assert get_case(conn, cid).status == "완료"
+    assert [h.kind for h in list_history(conn, cid)][0] == "force_complete"
+
+
+def test_viewer_sees_no_edit_buttons(app):  # noqa: F811
+    cid = _case_with_hs_error()
+    at = _open(login(app(), "viewer"), cid)
+    assert not at.exception
+    assert not [b for b in at.button if b.label in ("검토 완료", "확인함…") or (b.key or "").startswith("edit_")]
+
+
+def test_email_ai_fallback_and_success(app, monkeypatch):  # noqa: F811
+    cid = _case_with_hs_error()
+    at = _open(login(app()), cid)
+    next(b for b in at.button if b.label == "확인 메일 초안").click()
+    at.run()
+    tmpl = at.text_area(key="mail_body").value
+    assert "HS" in tmpl
+
+    def boom(*a, **k):
+        raise ExtractionError("CLI 없음")
+    monkeypatch.setattr(outputs, "email_draft_claude", boom)
+    next(b for b in at.button if b.label == "AI로 다시 쓰기").click()
+    at.run()
+    assert not at.exception and at.text_area(key="mail_body").value == tmpl
+    assert any("템플릿" in w.value for w in at.warning)
+
+    monkeypatch.setattr(outputs, "email_draft_claude", lambda sr, issues: "AI 초안입니다")
+    next(b for b in at.button if b.label == "AI로 다시 쓰기").click()
+    at.run()
+    assert at.text_area(key="mail_body").value == "AI 초안입니다"
+
+
+def test_ack_warning(app):  # noqa: F811
+    conn = _db()
+    case = list_cases(conn)[0]
+    wf.edit_value(conn, case.id, "containers[0].vgm_kg", "99999", "t", "doc_error",
+                  find_user(conn, "damdang"), bookings=_bk())
+    at = _open(login(app()), case.id)
+    w0 = _tile(at, "경고")
+    assert w0 >= 1
+    next(b for b in at.button if b.label == "확인함…").click()
+    at.run()
+    at.text_input(key="ack_reason").set_value("화주 확인함")
+    next(b for b in at.button if b.label == "확인 처리").click()
+    at.run()
+    assert not at.exception and _tile(at, "경고") == w0 - 1
+    assert [h.kind for h in list_history(conn, case.id)][0] == "ack"

@@ -11,8 +11,7 @@ try:
     pages = [st.Page("screens/login.py", title="로그인", default=True)]
     if user:
         pages = [st.Page("screens/worklist.py", title="작업 목록", default=True)]
-        if ui.review_page_exists():
-            pages.append(st.Page(ui.REVIEW_PAGE, title="검토"))
+        pages.append(st.Page(ui.REVIEW_PAGE, title="검토"))
         if Path(__file__).with_name("screens").joinpath("history.py").exists():
             pages.append(st.Page("screens/history.py", title="수정 이력"))
     pg = st.navigation(pages, position="top" if user else "hidden")

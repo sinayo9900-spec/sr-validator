@@ -4,11 +4,9 @@ from random import Random
 
 import pytest
 
-from sr_validator.generator.values import make_case
-from sr_validator.schema import save_bookings
-
 from sr_validator import auth
-from sr_validator.schema import Booking, Container, ShippingRequest
+from sr_validator.generator.values import make_case
+from sr_validator.schema import Booking, Container, ShippingRequest, save_bookings
 
 
 @pytest.fixture

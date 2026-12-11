@@ -13,7 +13,7 @@ from sr_validator.extract.text import ScannedPdfError, UnsupportedFileError
 from sr_validator.store import User, connect, find_user
 
 ROOT = Path(__file__).resolve().parents[2]
-REVIEW_PAGE = "screens/review.py"  # Task 12가 무조건 등록하면 존재 확인(guard)을 지운다
+REVIEW_PAGE = "screens/review.py"
 FOOTER = "개인 포트폴리오 프로젝트이며 고려해운(KMTC)과 무관합니다. 모든 데이터는 합성 데이터입니다."
 
 
@@ -71,6 +71,8 @@ def register_upload(conn, user, filename: str, data: bytes, extractor=extract_wi
         raise ValueError("스캔 PDF는 아직 지원하지 않습니다.") from e
     except ExtractionError as e:
         raise ValueError(f"추출에 실패했습니다: {e}") from e
+    except UnicodeDecodeError as e:  # ValueError의 하위 클래스라 아래 재던지기보다 먼저 잡는다
+        raise ValueError("텍스트 파일은 UTF-8 또는 CP949만 지원합니다") from e
     except (ValueError, PermissionError):
         raise
     except Exception as e:  # 손상된 xlsx 등: 화면에 traceback을 보이지 않는다
@@ -80,5 +82,12 @@ def register_upload(conn, user, filename: str, data: bytes, extractor=extract_wi
         d.rmdir()
 
 
-def review_page_exists() -> bool:
-    return (ROOT / REVIEW_PAGE).exists()
+COLORS = {"red": "#d33", "orange": "#e80", "normal": "inherit", "past": "#888"}
+
+
+def remaining(case, now) -> str:
+    left = wf.time_left(case, now)
+    if left.total_seconds() < 0:
+        return "마감 지남"
+    h, m = divmod(int(left.total_seconds()) // 60, 60)
+    return f"{h}시간 {m}분" if h < 24 else f"{h // 24}일 {h % 24}시간"

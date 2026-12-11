@@ -8,24 +8,13 @@ from sr_validator import workflow as wf
 from sr_validator.auth import can
 from sr_validator.store import STATUSES, latest_version, list_cases, list_users
 
-COLORS = {"red": "#d33", "orange": "#e80", "normal": "inherit", "past": "#888"}
 user, conn = ui.require_login(), ui.get_conn()
 bookings, now = ui.load_bookings_default(), datetime.now(UTC)
 
 
-def remaining(case) -> str:
-    left = wf.time_left(case, now)
-    if left.total_seconds() < 0:
-        return "마감 지남"
-    h, m = divmod(int(left.total_seconds()) // 60, 60)
-    return f"{h}시간 {m}분" if h < 24 else f"{h // 24}일 {h % 24}시간"
-
-
 def goto_case(cid: int) -> None:
     st.session_state["case_id"] = cid
-    if ui.review_page_exists():
-        st.switch_page(ui.REVIEW_PAGE)
-    st.info("검토 화면은 아직 준비되지 않았습니다.")
+    st.switch_page(ui.REVIEW_PAGE)
 
 
 def register() -> None:
@@ -95,9 +84,9 @@ def table(items) -> None:
     for c, v, ne, nw in items:
         cols = st.columns(W)
         dim = "opacity:.5;" if c.status == "완료" else ""
-        color = COLORS[wf.urgency(c, now)]
+        color = ui.COLORS[wf.urgency(c, now)]
         check = f"✗{ne} ⚠{nw}" if ne or nw else "✓"
-        cells = [f"<span style='color:{color};font-weight:600'>{html.escape(remaining(c))}</span><br>"
+        cells = [f"<span style='color:{color};font-weight:600'>{html.escape(ui.remaining(c, now))}</span><br>"
                  f"{html.escape(c.si_cutoff)}"]  # 마감 칸만 직접 만든 마크업(내용은 escape함)
         cells += [html.escape(str(x)) for x in (c.booking_no, c.vessel_voyage, c.shipper,
                   f"{c.pol}→{c.pod}", v.fmt, check, c.status, c.assignee or "-", f"v{v.version_no}")]

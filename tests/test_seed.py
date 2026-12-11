@@ -1,15 +1,11 @@
-import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from random import Random
 
 import pytest
 
-from sr_validator.generator.values import make_case
-from sr_validator.schema import save_bookings
-from sr_validator.workflow import review_state, urgency
 from sr_validator.schema import load_bookings
+from sr_validator.workflow import review_state, urgency
 from sr_validator.store import connect, get_user, list_cases, list_history
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))

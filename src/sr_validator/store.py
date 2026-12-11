@@ -189,6 +189,15 @@ def latest_version(conn, case_id) -> Version:
     return Version(**d)
 
 
+def list_versions(conn, case_id) -> list[Version]:
+    out = []
+    for r in conn.execute("SELECT * FROM versions WHERE case_id=? ORDER BY version_no DESC", (case_id,)):
+        d = dict(r)
+        d["raw"] = json.loads(d.pop("raw_json"))
+        out.append(Version(**d))
+    return out
+
+
 def _append_history(conn, entry: HistoryEntry) -> None:
     conn.execute(
         "INSERT INTO history(username,case_id,version_no,kind,field,old_value,new_value,"

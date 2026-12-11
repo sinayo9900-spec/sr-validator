@@ -85,15 +85,28 @@ def test_footer(app):
 
 
 @pytest.mark.parametrize("name,data", [("a.docx", b"x"), ("b.pdf", b"not a pdf"), ("c.xlsx", b"zip?")])
-def test_register_upload_errors(app, name, data, tmp_path):
+def test_register_upload_errors(app, name, data, tmp_path, monkeypatch):
     import os, tempfile
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))  # 시스템 %TEMP% 대신 격리된 폴더만 비교
     from sr_validator import ui_common
     from sr_validator.store import connect, find_user
     conn = connect(os.environ["SRV_DB"])
-    before = set(Path(tempfile.gettempdir()).iterdir())
+    before = set(tmp_path.iterdir())
     with pytest.raises(ValueError):
         ui_common.register_upload(conn, find_user(conn, "damdang"), name, data)
-    assert set(Path(tempfile.gettempdir()).iterdir()) <= before
+    assert set(tmp_path.iterdir()) <= before
+
+
+def test_register_upload_bad_encoding(app, monkeypatch):
+    import os
+    def bad(*a, **k):
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid")
+    monkeypatch.setattr("sr_validator.workflow.prepare_registration", bad)
+    from sr_validator import ui_common
+    from sr_validator.store import connect, find_user
+    conn = connect(os.environ["SRV_DB"])
+    with pytest.raises(ValueError, match="UTF-8 또는 CP949"):
+        ui_common.register_upload(conn, find_user(conn, "damdang"), "a.txt", b"x")
 
 
 def test_register_upload_extraction_error(app):
