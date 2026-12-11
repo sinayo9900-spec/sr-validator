@@ -100,3 +100,8 @@ def test_prompt_cwd_which_and_cost(monkeypatch):
     assert seen[0][0][0] == "/x/claude" and seen[0][1] != seen[1][1]
     assert all(w in seen[0][2] for w in ("booking_no", "null", "JSON"))
     assert res.cost_usd is None
+
+
+def test_safe_flags_pinned():
+    assert SAFE_FLAGS == ["-p", "--output-format", "json", "--tools", "", "--strict-mcp-config",
+                          "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"]
