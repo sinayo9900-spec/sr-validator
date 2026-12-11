@@ -5,7 +5,8 @@ import pytest
 from sr_validator import workflow as wf
 from sr_validator.extract.claude_cli import ExtractionError, ExtractionResult
 from sr_validator.extract.text import ScannedPdfError, UnsupportedFileError
-from sr_validator.store import (add_user, connect, get_case, get_user, list_cases, list_history)
+from sr_validator.store import (add_user, connect, get_case, get_user, latest_version, list_cases,
+                                list_history)
 
 NOW = datetime(2026, 12, 11, 0, 0, tzinfo=UTC)  # 09:00 Asia/Seoul
 
@@ -25,7 +26,9 @@ def users(conn):
 
 
 def fake(raw):
-    return lambda text: ExtractionResult(raw, 0.01, 1.0)
+    def fake(text):
+        return ExtractionResult(raw, 0.01, 1.0)
+    return fake
 
 
 def mkfile(tmp_path, name="a.txt"):
@@ -95,6 +98,52 @@ def test_edit_rejects_unknown_field(conn, users, hs_case, bookings):
         with pytest.raises(ValueError):
             wf.edit_value(conn, cid, f, "x", "r", "doc_error", users["damdang"], bookings=bookings)
     assert len(list_history(conn, cid)) == n
+
+
+def test_edit_rejects_non_leaf(conn, users, hs_case, bookings):
+    cid, _ = hs_case
+    n = len(list_history(conn, cid))
+    for f in ("containers", "containers[0]"):
+        with pytest.raises(ValueError):
+            wf.edit_value(conn, cid, f, "x", "r", "doc_error", users["damdang"], bookings=bookings)
+    assert len(list_history(conn, cid)) == n
+
+
+def test_new_case_logs_new_version_and_extractor(conn, hs_case):
+    cid, _ = hs_case
+    h = list_history(conn, cid)
+    assert [(x.kind, x.new_value, x.username) for x in h] == [("new_version", "v1", "damdang")]
+    assert latest_version(conn, cid).extractor == "fake"
+
+
+def test_duplicate_and_mismatched_link(conn, tmp_path, users, hs_case, bookings, clean_sr):
+    cid, raw = hs_case
+    p = wf.prepare_registration(mkfile(tmp_path, "b.txt"), users["damdang"], extractor=fake(raw), conn=conn)
+    with pytest.raises(ValueError, match="이미 등록된 부킹번호"):
+        wf.commit_registration(conn, p, users["damdang"], bookings, link=False, now=NOW)
+    p.booking_no = "OTHER"
+    with pytest.raises(ValueError, match="부킹번호가"):
+        wf.commit_registration(conn, p, users["damdang"], bookings, link=True, now=NOW)
+    assert len(list_cases(conn)) == 1 and len(list_history(conn)) == 1
+
+
+def test_commit_rolls_back(conn, tmp_path, users, clean_sr, bookings, monkeypatch):
+    p = wf.prepare_registration(mkfile(tmp_path), users["damdang"], extractor=fake(clean_sr.to_dict()), conn=conn)
+    def boom(*a, **k):
+        raise RuntimeError("fail")
+    monkeypatch.setattr(wf, "add_version", boom)
+    with pytest.raises(RuntimeError):
+        wf.commit_registration(conn, p, users["damdang"], bookings, link=False, now=NOW)
+    assert list_cases(conn) == []
+
+
+def test_naive_now_rejected(conn, tmp_path, users, clean_sr, bookings):
+    p = wf.prepare_registration(mkfile(tmp_path), users["damdang"], extractor=fake(clean_sr.to_dict()), conn=conn)
+    with pytest.raises(ValueError):
+        wf.commit_registration(conn, p, users["damdang"], bookings, link=False, now=NOW.replace(tzinfo=None))
+    with pytest.raises(ValueError):
+        wf.time_left(type("C", (), {"si_cutoff": "2026-12-11T09:00"})(), NOW.replace(tzinfo=None))
+    assert list_cases(conn) == []
 
 
 def test_edit_only_applies_to_its_version(conn, tmp_path, users, hs_case, bookings):
@@ -170,7 +219,7 @@ def test_viewer_cannot_change(conn, tmp_path, users, hs_case, bookings):
         lambda: wf.assign(conn, cid, "admin", v),
         lambda: wf.record_contact(conn, cid, "s", v),
         lambda: wf.prepare_registration(mkfile(tmp_path), v, extractor=fake(raw), conn=conn),
-        lambda: wf.commit_registration(conn, wf.Pending("a", "txt", "t", ExtractionResult(raw, None, 0), "KB0001", cid),
+        lambda: wf.commit_registration(conn, wf.Pending("a", "txt", "t", ExtractionResult(raw, None, 0), "x", "KB0001", cid),
                                        v, bookings, link=True, now=NOW),
     ]
     for c in calls:

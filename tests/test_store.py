@@ -7,7 +7,7 @@ import pytest
 from sr_validator.extract.claude_cli import ExtractionResult
 from sr_validator.store import (HistoryEntry, add_user, add_version, append_history, connect,
                                 create_case, find_case, get_case, get_user, latest_version,
-                                list_cases, list_history, set_assignee, set_status)
+                                list_cases, list_history, _set_assignee, _set_status)
 
 NOW = datetime(2026, 12, 1, 9, 0)
 
@@ -76,8 +76,8 @@ def test_login_and_cases(tmp_path):
     cid = mkcase(conn)
     assert find_case(conn, "KB1234567").id == cid and find_case(conn, "nope") is None
     assert get_case(conn, cid).status == "검토 대기"
-    set_status(conn, cid, "완료")
-    set_assignee(conn, cid, "damdang")
+    _set_status(conn, cid, "완료")
+    _set_assignee(conn, cid, "damdang")
     c = get_case(conn, cid)
     assert (c.status, c.assignee) == ("완료", "damdang") and list_cases(conn) == [c]
 

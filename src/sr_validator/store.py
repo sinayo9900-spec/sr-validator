@@ -127,12 +127,13 @@ def get_user(conn, username, password) -> User | None:
     return _build(User, row)
 
 
+# 쓰기 함수(create_case·add_version·append_history·_set_*)는 트랜잭션을 열지 않는다:
+# 호출한 쪽(workflow)이 `with conn:`으로 묶는다. 화면은 workflow만 부른다.
 def create_case(conn, booking_no, vessel_voyage, shipper, pol, pod, si_cutoff, assignee=None) -> int:
-    with conn:
-        return conn.execute(
-            "INSERT INTO cases(booking_no,vessel_voyage,shipper,pol,pod,si_cutoff,assignee)"
-            " VALUES (?,?,?,?,?,?,?)",
-            (booking_no, vessel_voyage, shipper, pol, pod, si_cutoff, assignee)).lastrowid
+    return conn.execute(
+        "INSERT INTO cases(booking_no,vessel_voyage,shipper,pol,pod,si_cutoff,assignee)"
+        " VALUES (?,?,?,?,?,?,?)",
+        (booking_no, vessel_voyage, shipper, pol, pod, si_cutoff, assignee)).lastrowid
 
 
 def find_case(conn, booking_no) -> Case | None:
@@ -151,7 +152,7 @@ def list_cases(conn) -> list[Case]:
     return [_build(Case, r) for r in conn.execute("SELECT * FROM cases ORDER BY id")]
 
 
-def _utc_iso(dt: datetime) -> str:
+def utc_iso(dt: datetime) -> str:
     # naive는 UTC로 간주. history.at과 같은 형식
     dt = dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
     return dt.strftime("%Y-%m-%dT%H:%M:%S.") + f"{dt.microsecond // 1000:03d}Z"
@@ -159,14 +160,13 @@ def _utc_iso(dt: datetime) -> str:
 
 def add_version(conn, case_id, filename, fmt, text, extraction: ExtractionResult,
                 extractor: str, now: datetime) -> int:
-    with conn:
-        n = conn.execute("SELECT COALESCE(MAX(version_no),0)+1 FROM versions WHERE case_id=?",
-                         (case_id,)).fetchone()[0]
-        conn.execute(
-            "INSERT INTO versions(case_id,version_no,filename,fmt,text,raw_json,extractor,"
-            "cost_usd,seconds,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-            (case_id, n, filename, fmt, text, json.dumps(extraction.raw, ensure_ascii=False),
-             extractor, extraction.cost_usd, extraction.seconds, _utc_iso(now)))
+    n = conn.execute("SELECT COALESCE(MAX(version_no),0)+1 FROM versions WHERE case_id=?",
+                     (case_id,)).fetchone()[0]
+    conn.execute(
+        "INSERT INTO versions(case_id,version_no,filename,fmt,text,raw_json,extractor,"
+        "cost_usd,seconds,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (case_id, n, filename, fmt, text, json.dumps(extraction.raw, ensure_ascii=False),
+         extractor, extraction.cost_usd, extraction.seconds, utc_iso(now)))
     return n
 
 
@@ -181,12 +181,11 @@ def latest_version(conn, case_id) -> Version:
 
 
 def append_history(conn, entry: HistoryEntry) -> None:
-    with conn:
-        conn.execute(
-            "INSERT INTO history(username,case_id,version_no,kind,field,old_value,new_value,"
-            "reason,reason_type) VALUES (?,?,?,?,?,?,?,?,?)",
-            (entry.username, entry.case_id, entry.version_no, entry.kind, entry.field,
-             entry.old_value, entry.new_value, entry.reason, entry.reason_type))
+    conn.execute(
+        "INSERT INTO history(username,case_id,version_no,kind,field,old_value,new_value,"
+        "reason,reason_type) VALUES (?,?,?,?,?,?,?,?,?)",
+        (entry.username, entry.case_id, entry.version_no, entry.kind, entry.field,
+         entry.old_value, entry.new_value, entry.reason, entry.reason_type))
 
 
 def list_history(conn, case_id: int | None = None) -> list[HistoryEntry]:
@@ -196,11 +195,9 @@ def list_history(conn, case_id: int | None = None) -> list[HistoryEntry]:
     return [_build(HistoryEntry, r) for r in conn.execute(sql + " ORDER BY at DESC, id DESC", args)]
 
 
-def set_status(conn, case_id, status) -> None:
-    with conn:
-        conn.execute("UPDATE cases SET status=? WHERE id=?", (status, case_id))
+def _set_status(conn, case_id, status) -> None:
+    conn.execute("UPDATE cases SET status=? WHERE id=?", (status, case_id))
 
 
-def set_assignee(conn, case_id, username) -> None:
-    with conn:
-        conn.execute("UPDATE cases SET assignee=? WHERE id=?", (username, case_id))
+def _set_assignee(conn, case_id, username) -> None:
+    conn.execute("UPDATE cases SET assignee=? WHERE id=?", (username, case_id))
