@@ -239,3 +239,21 @@ def test_cannot_edit_booking_no(ctx_A):
     cid = store.find_case(ctx_A.conn, "KB0001").id
     r = run_tool(ctx_A, "propose_edit", {"case_id": cid, "field": "booking_no", "new_value": "KB0002", "evidence": "e"})
     assert not r.ok and "부킹번호는 수정할 수 없습니다" in r.error
+
+
+# ---- fix round 2 ----
+def test_find_case_uses_booking_table_shipper(conn, tmp_path):
+    c = make(conn, tmp_path)
+    c.bookings = {**BK, "KB0001": Booking("KB0001", "V", B, "KRPUS", "VNSGN", {}, "x")}
+    assert run_tool(c, "find_case", {"booking_no": "KB0001"}).error == "찾을 수 없습니다"
+
+
+def test_propose_case_raw_booking_normalised(conn, tmp_path):
+    c = _raw_ctx(conn, tmp_path, "kb 0001")
+    assert run_tool(c, "propose_case", {"attachment_id": "a1"}).ok
+    assert c.drafts[-1].payload["raw"]["booking_no"] == "KB0001"
+
+
+def test_short_strings_not_seen(ctx_A):
+    run_tool(ctx_A, "lookup_booking", {"booking_no": "KB0001"})
+    assert "" not in ctx_A.seen_values and "V" not in ctx_A.seen_values and "V 1E" in ctx_A.seen_values

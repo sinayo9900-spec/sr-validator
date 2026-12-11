@@ -130,13 +130,17 @@ def _booking(ctx: ToolContext, bno: str) -> Booking | None:
     return b if b and _in_scope(ctx, b.shipper) else None
 
 
+def _case_shipper(ctx: ToolContext, c) -> str:
+    b = ctx.bookings.get(c.booking_no)  # 부킹 표(명부 쪽 데이터)가 건의 문서 유래 화주보다 우선
+    return b.shipper if b else c.shipper
+
+
 def _case(ctx: ToolContext, case_id: int):
     try:
         c = store.get_case(ctx.conn, case_id)
     except (KeyError, LookupError):
         return None
-    b = ctx.bookings.get(c.booking_no)  # 부킹 표(명부 쪽 데이터)가 건의 문서 유래 화주보다 우선
-    return c if _in_scope(ctx, b.shipper if b else c.shipper) else None
+    return c if _in_scope(ctx, _case_shipper(ctx, c)) else None
 
 
 def _see(ctx: ToolContext, obj: Any, out: set[str] | None = None) -> None:
@@ -150,7 +154,8 @@ def _see(ctx: ToolContext, obj: Any, out: set[str] | None = None) -> None:
     elif isinstance(obj, bool) or obj is None:
         return
     elif isinstance(obj, str):
-        out.add(obj)
+        if len(obj.strip()) >= 3:  # 빈 문자열·"V" 같은 짧은 값은 아무 근거에나 부분 일치해 버리므로 제외
+            out.add(obj)
     elif isinstance(obj, (int, float)):
         if sum(ch.isdigit() for ch in str(obj)) < 3:  # "0","1","2" 같은 값은 아무 근거에나 맞아 버리므로 제외
             return
@@ -229,7 +234,7 @@ def lookup_booking(ctx: ToolContext, a: BookingArgs) -> ToolResult:
 
 def find_case(ctx: ToolContext, a: BookingArgs) -> ToolResult:
     c = store.find_case(ctx.conn, a.booking_no) if ctx.identity.level == "verified" else None
-    if c is None or not _in_scope(ctx, c.shipper):
+    if c is None or not _in_scope(ctx, _case_shipper(ctx, c)):
         return _err(NOT_FOUND)
     v = store.latest_version(ctx.conn, c.id)
     return _ok(ctx, {"case": {k: v for k, v in asdict(c).items() if k != "assignee"}, "latest_version": {"version_no": v.version_no, "filename": v.filename, "raw": v.raw}})
@@ -256,7 +261,7 @@ def propose_case(ctx: ToolContext, a: ProposeCaseArgs) -> ToolResult:
     if a.link_case_id is not None and _case(ctx, a.link_case_id) is None:
         return _err(NOT_FOUND)
     ctx.drafts.append(ProposalDraft("case", a.link_case_id, _version_of(ctx, a.link_case_id),
-                                    {"attachment_id": a.attachment_id, "raw": ext.raw, "booking_no": b.booking_no}))
+                                    {"attachment_id": a.attachment_id, "raw": {**ext.raw, "booking_no": b.booking_no}, "booking_no": b.booking_no}))
     return ToolResult(True, {"proposed": "case"})
 
 
