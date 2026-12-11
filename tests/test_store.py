@@ -1,6 +1,6 @@
 import re
 import sqlite3
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -91,7 +91,6 @@ def test_created_at_utc_z(tmp_path):
                 datetime(2026, 12, 1, 18, 0, tzinfo=timezone(timedelta(hours=9))))
     rows = conn.execute("SELECT created_at FROM versions ORDER BY version_no").fetchall()
     assert [r[0] for r in rows] == ["2026-12-01T09:00:00.000Z"] * 2
-    assert UTC
 
 
 @pytest.mark.parametrize("sql", [

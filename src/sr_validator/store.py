@@ -62,7 +62,7 @@ STATUSES = ("검토 대기", "화주 확인 중", "완료")
 KINDS = ("edit", "ack", "complete", "force_complete", "new_version", "assign", "contact", "status")
 REASON_TYPES = ("ai_misread", "doc_error")
 # 존재하지 않는 사용자도 같은 시간이 걸리도록 검증에 쓰는 더미 해시
-_DUMMY_HASH = "pbkdf2_sha256$200000$" + "00" * 16 + "$" + "00" * 32
+_DUMMY_HASH = hash_password("")
 
 
 def _in(values) -> str:
