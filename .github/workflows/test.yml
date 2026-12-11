@@ -1,0 +1,23 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync
+      - run: uv run python -m pytest -q
+      - name: 녹화 없음 안내
+        if: hashFiles('data/eval/cassettes/heldout.jsonl') == ''
+        run: echo "::notice::data/eval/cassettes/heldout.jsonl 없음 - 재생 평가 건너뜀"
+      - name: 재생 평가 (녹화 미스는 실패)
+        if: hashFiles('data/eval/cassettes/heldout.jsonl') != ''
+        run: uv run python -m sr_validator.evaluation_cli --set data/mails/heldout --mode replay --cassette data/eval/cassettes/heldout.jsonl --out /tmp/replay
+      - name: 임계값 검사
+        if: hashFiles('data/eval/cassettes/heldout.jsonl') != ''
+        run: uv run python scripts/check_thresholds.py /tmp/replay/summary.json data/eval/thresholds.json
