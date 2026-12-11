@@ -3,6 +3,7 @@ import os
 import re
 import sqlite3
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 import streamlit as st
@@ -11,7 +12,7 @@ from sr_validator.schema import Booking, load_bookings
 from sr_validator import workflow as wf
 from sr_validator.extract.claude_cli import ExtractionError, extract_with_claude
 from sr_validator.extract.text import ENCODING_MSG, ScannedPdfError, UnsupportedFileError
-from sr_validator.store import User, connect, find_user
+from sr_validator.store import Case, User, Version, connect, find_user, list_cases
 
 ROOT = Path(__file__).resolve().parents[2]
 REVIEW_PAGE = "screens/review.py"
@@ -117,3 +118,29 @@ def history_csv(rows: list[dict]) -> bytes:
         w.writeheader()
         w.writerows({k: _csv_cell(v) for k, v in r.items()} for r in rows)
     return b"\xef\xbb\xbf" + buf.getvalue().encode("utf-8")
+
+
+@dataclass
+class CaseSummary:
+    id: int
+    booking_no: str
+    shipper: str
+    si_cutoff: str
+    status: str
+    assignee: str | None
+    n_err: int
+    n_warn: int
+    case: Case
+    version: Version  # 최신 버전(작업 목록 표가 형식·버전 번호에 씀)
+
+
+def case_summaries(conn, now) -> list[CaseSummary]:
+    """마감 임박 순. 작업 목록 화면과 검토 화면 사이드 목록이 함께 쓴다."""
+    # shortcut: recomputes review_state for every case each run; fine for one user and tens of cases, cache by (case_id, history count) if it grows
+    bookings, out = load_bookings_default(), []
+    for c in list_cases(conn):
+        st_ = wf.review_state(conn, c.id, bookings)
+        out.append(CaseSummary(c.id, c.booking_no, c.shipper, c.si_cutoff, c.status, c.assignee,
+                               sum(i.severity == "error" for i in st_.unresolved),
+                               sum(i.severity == "warning" for i in st_.unresolved), c, st_.version))
+    return sorted(out, key=lambda s: wf.time_left(s.case, now))

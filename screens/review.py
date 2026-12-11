@@ -1,19 +1,24 @@
+import hashlib
 import html
+import io
 import re
 import time
 from datetime import UTC, datetime
 
+from PIL import Image
 import streamlit as st
+import streamlit.components.v1 as components
 
-from sr_validator import outputs
+from sr_validator import original, outputs
 from sr_validator import ui_common as ui
+from sr_validator import ui_original as uo
 from sr_validator import workflow as wf
 from sr_validator.auth import can
 from sr_validator.extract.claude_cli import ExtractionError
 from sr_validator.schema import get_path
-from sr_validator.store import get_case, list_history, list_users, list_versions
+from sr_validator.store import get_case, get_version_file, list_history, list_users, list_versions
 from sr_validator.view import (build_rows, fmt_cutoff, highlight, mailto_link, marks_for,
-                               row_issues, sort_rows)
+                               row_issues, sort_rows, targets)
 
 user, conn = ui.require_login(), ui.get_conn()
 bookings, now = ui.load_bookings_default(), datetime.now(UTC)
@@ -30,6 +35,36 @@ if case is None:
 NAMES = {u.username: u.display_name for u in list_users(conn)}
 REASONS = {"ai_misread": "AI가 잘못 읽음", "doc_error": "서류 자체 오류"}
 SUBFIELDS = ["no", "type", "seal_no", "packages", "gross_weight_kg", "vgm_kg"]
+
+
+def go(new_id: int) -> None:
+    """다른 건으로: 이전 건의 선택·편집·메일 초안 상태를 버린다(콜백이라 이번 실행 전에 적용)."""
+    for k in ("act", "mail_body", "mail_to", "mail_note", f"sel_{st.session_state.get('case_id')}"):
+        st.session_state.pop(k, None)
+    st.session_state["case_id"] = new_id
+
+
+with st.sidebar:
+    st.subheader("작업 목록")
+    q = st.text_input("검색 (부킹·화주)", key="nav_q").strip().lower()
+    can_edit = can(user.role, "edit")
+    mine = can_edit and st.checkbox("내 건만", value=True, key="nav_mine")
+    incl_done = st.checkbox("완료 포함", key="nav_done")
+    nav = [s for s in ui.case_summaries(conn, now)
+           if (incl_done or s.status != "완료" or s.id == case.id) and (not mine or s.assignee == user.username)
+           and (not q or q in s.booking_no.lower() or q in (s.shipper or "").lower())]
+    pos = next((n for n, s in enumerate(nav) if s.id == case.id), None)
+    p_, n_ = st.columns(2)
+    p_.button("← 이전 건", key="nav_prev", disabled=not pos, on_click=lambda: go(nav[pos - 1].id))
+    n_.button("다음 건 →", key="nav_next", disabled=not nav or pos == len(nav) - 1,
+              on_click=lambda: go(nav[0 if pos is None else pos + 1].id))
+    for s in nav:
+        mark = f"✗{s.n_err} " * bool(s.n_err) + f"⚠{s.n_warn} " * bool(s.n_warn)
+        st.button(ui.md_escape(f"{s.booking_no} · {s.shipper} {mark}· {s.status}"), key=f"nav_{s.id}",
+                  type="primary" if s.id == case.id else "secondary", use_container_width=True,
+                  on_click=go, args=(s.id,))
+    if not nav:
+        st.caption("조건에 맞는 건이 없습니다.")
 
 
 def attempt(fn, *a, **k):
@@ -88,16 +123,87 @@ done = case.status == "완료"
 editable = current and not done and can(user.role, "edit")
 ackable = current and not done and can(user.role, "ack")
 contactable = not done and can(user.role, "contact")
-left, right = st.columns([1, 1.4])
+
+
+# 비싼 순수 단계는 (건, 버전, 바이트 sha)로 캐시한다. 바이트·Target은 키에서 빼고(_접두) 그 키가 대신한다.
+@st.cache_data(show_spinner=False, max_entries=16)
+def _pdf_png(key, _data):
+    out = []
+    for p in original.render_pdf(_data):
+        b = io.BytesIO()
+        p.image.save(b, "PNG")
+        out.append((b.getvalue(), p.width_pt, p.height_pt))
+    return out
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def _pdf_boxes(key, tkey, _data, _tgts):
+    return original.pdf_boxes(_data, _tgts)
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _xlsx(key, _data):
+    return original.xlsx_sheets(_data)
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _mail(key, fmt, _data):
+    return original.mail_view(_data, fmt)
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def _original_html(key, tkey, selected, fmt, _data, _tgts):
+    """-> (iframe HTML, 원본에서 못 찾은 Target.key 목록)"""
+    if fmt == "pdf":
+        pages = [original.PdfPage(Image.open(io.BytesIO(png)), w, h) for png, w, h in _pdf_png(key, _data)]
+        boxes, missing = _pdf_boxes(key, tkey, _data, _tgts)
+        return uo.pdf_html(pages, boxes, selected), missing
+    if fmt == "xlsx":
+        sheets = _xlsx(key, _data)
+        hits, missing = original.xlsx_hits(sheets, _tgts)
+        return uo.xlsx_html(sheets, hits, selected), missing
+    mail = _mail(key, fmt, _data)
+    low = mail.body.lower()
+    missing = [t.key for t in _tgts if not any(c.lower() in low for c in t.candidates)]
+    return uo.mail_html(mail, _tgts, selected), missing
+
+
+def show_original(vno: int) -> None:
+    f = get_version_file(conn, case.id, vno)
+    if f is None:
+        st.info("원본 파일이 저장되지 않은 버전입니다. 추출 텍스트 탭에서 확인하세요")
+        return
+    _, fmt, data = f
+    tgts = targets(state, rows)
+    key = (case.id, vno, hashlib.sha256(data).hexdigest())
+    try:
+        page, missing = _original_html(key, repr(tgts), st.session_state.get(f"sel_{case.id}"), fmt, data, tgts)
+    except Exception:  # 손상된 원본: 화면을 죽이지 않고 안내(원문 탭은 그대로 쓸 수 있다)
+        st.warning("원본 파일을 표시하지 못했습니다. 추출 텍스트 탭에서 확인하세요")
+        return
+    components.html(page, height=760, scrolling=True)
+    if missing:
+        names = {t.key: t.label for t in tgts}
+        st.caption("원본에서 위치를 찾지 못함: " + ", ".join(ui.md_escape(names[k]) for k in missing))
+
+
+def select(field: str) -> None:
+    st.session_state[f"sel_{case.id}"] = field
+
+
+left, right = st.columns([1.15, 1])
 with left:
-    st.caption("원본 텍스트")
-    body = highlight(v.text, marks_for(state, rows)).replace("\n", "<br>")  # highlight가 이스케이프함
-    with st.container(height=700, border=True):  # 오른쪽이 길어도 원문은 자기 스크롤로 나란히 본다
-        st.markdown(f"<div style='font-family:monospace;font-size:12px;white-space:pre-wrap'>{body}</div>",
-                    unsafe_allow_html=True)
+    t_orig, t_text = st.tabs(["원본 파일", "추출 텍스트"])
+    with t_orig:
+        show_original(vno)
+    with t_text:
+        body = highlight(v.text, marks_for(state, rows)).replace("\n", "<br>")  # highlight가 이스케이프함
+        with st.container(height=700, border=True):  # 오른쪽이 길어도 원문은 자기 스크롤로 나란히 본다
+            st.markdown(f"<div style='font-family:monospace;font-size:12px;white-space:pre-wrap'>{body}</div>",
+                        unsafe_allow_html=True)
 
 ICON = {"error": "✗", "warning": "⚠", "fixed": "✎", "acked": "✓확인", "ok": "✓"}
-with right:
+with right, st.container(height=760):
     if editable:
         st.caption("부킹번호가 다르면 새 버전으로 등록하세요")
     mode = st.radio("정렬", ["problems_first", "document"], horizontal=True, key="sort",
@@ -105,7 +211,7 @@ with right:
     W = [2, 3, 1, 4, 2]
     for r in sort_rows(rows, mode):
         c = st.columns(W)
-        c[0].text(r.label)
+        c[0].button(r.label, key=f"sel_{case.id}_{r.field}", type="tertiary", on_click=select, args=(r.field,))
         c[1].text(r.value)
         c[2].text(ICON[r.status])
         c[3].text(r.reason)

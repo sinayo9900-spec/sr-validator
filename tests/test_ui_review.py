@@ -162,3 +162,86 @@ def test_booking_no_has_no_edit_button_and_cutoff_has_no_T(app):
     assert "edit_hs_code" in keys and "edit_booking_no" not in keys
     assert any("부킹번호가 다르면 새 버전으로 등록하세요" in c.value for c in at.caption)
     assert not any(re.search(r"\d{4}-\d\d-\d\dT\d\d:\d\d", m.value) for m in at.markdown)
+
+
+def _booking(at):
+    return at.subheader[0].value.replace("\\", "")
+
+
+def _worklist_order(now=None):
+    from sr_validator.ui_common import case_summaries
+    return case_summaries(_db(), now or datetime.now(UTC))
+
+
+def test_sidebar_lists_cases_and_switches(app):
+    open_ = [s for s in _worklist_order() if s.status != "완료"]
+    at = _open(login(app()), open_[0].id)
+    navs = [b for b in at.sidebar.button if (b.key or "").startswith("nav_") and b.key[4:].isdigit()]
+    assert {int(b.key[4:]) for b in navs} >= {s.id for s in open_ if s.assignee == "damdang"}
+    assert next(b for b in navs if b.key == f"nav_{open_[0].id}").proto.type == "primary"
+    other = next(b for b in navs if b.key != f"nav_{open_[0].id}")
+    other.click()
+    at.run()
+    assert not at.exception
+    assert at.session_state["case_id"] == int(other.key[4:])
+    assert _booking(at) != open_[0].booking_no
+
+
+def test_sidebar_mine_filter_and_viewer(app):
+    at = _open(login(app()), list_cases(_db())[0].id)
+    mine = at.sidebar.checkbox(key="nav_mine")
+    assert mine.value is True
+    ids = {int(b.key[4:]) for b in at.sidebar.button if (b.key or "").startswith("nav_") and b.key[4:].isdigit()}
+    assert all(s.assignee == "damdang" for s in _worklist_order() if s.id in ids)
+    at = _open(login(app(), "viewer"), list_cases(_db())[0].id)
+    assert not [c for c in at.sidebar.checkbox if c.key == "nav_mine"]
+    assert [b for b in at.sidebar.button if (b.key or "").startswith("nav_") and b.key[4:].isdigit()]
+
+
+def test_next_goes_to_next_by_deadline(app):
+    order = [s for s in _worklist_order() if s.status != "완료"]
+    at = _open(login(app()), order[0].id)
+    at.sidebar.checkbox(key="nav_mine").set_value(False)
+    at.run()
+    at.sidebar.button(key="nav_next").click()
+    at.run()
+    assert at.session_state["case_id"] == order[1].id
+
+
+def test_switching_case_drops_selection_and_edit(app):
+    cid = _case_with_hs_error()
+    at = _open(login(app()), cid)
+    next(b for b in at.button if b.key == "edit_hs_code").click()
+    at.run()
+    at.button(key=f"sel_{cid}_hs_code").click()
+    at.run()
+    assert at.session_state[f"sel_{cid}"] == "hs_code"
+    other = next(b for b in at.sidebar.button if (b.key or "").startswith("nav_") and b.key[4:].isdigit()
+                 and int(b.key[4:]) != cid)
+    other.click()
+    at.run()
+    assert "act" not in at.session_state and f"sel_{cid}" not in at.session_state
+    assert not any(b.label == "저장 후 재검사" for b in at.button)
+
+
+def test_original_missing_notice_and_tabs(app):
+    cid = list_cases(_db())[0].id
+    at = _open(login(app()), cid)
+    assert [t.label for t in at.tabs][:2] == ["원본 파일", "추출 텍스트"]
+    assert not at.exception
+    conn = _db()
+    with conn:
+        conn.execute("UPDATE versions SET file_bytes=NULL")
+    at = _open(login(app()), cid)
+    assert not at.exception
+    assert any("원본 파일이 저장되지 않은 버전입니다" in i.value for i in at.info)
+    assert [t.label for t in at.tabs][:2] == ["원본 파일", "추출 텍스트"]
+
+
+def test_row_label_button_selects_field(app):
+    cid = list_cases(_db())[0].id
+    at = _open(login(app()), cid)
+    at.button(key=f"sel_{cid}_hs_code").click()
+    at.run()
+    assert not at.exception
+    assert at.session_state[f"sel_{cid}"] == "hs_code"

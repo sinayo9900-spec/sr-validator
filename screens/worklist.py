@@ -6,7 +6,7 @@ import streamlit as st
 from sr_validator import ui_common as ui
 from sr_validator import workflow as wf
 from sr_validator.auth import can
-from sr_validator.store import STATUSES, latest_version, list_cases, list_users
+from sr_validator.store import STATUSES, latest_version, list_users
 from sr_validator.view import fmt_cutoff
 
 user, conn = ui.require_login(), ui.get_conn()
@@ -50,12 +50,7 @@ def register() -> None:
 if can(user.role, "register"):
     register()
 
-rows = []
-# shortcut: recomputes review_state for every case each run; fine for one user and tens of cases, cache by (case_id, history count) if it grows
-for c in list_cases(conn):
-    st_ = wf.review_state(conn, c.id, bookings)
-    rows.append((c, st_.version, sum(i.severity == "error" for i in st_.unresolved),
-                 sum(i.severity == "warning" for i in st_.unresolved)))
+rows = [(s.case, s.version, s.n_err, s.n_warn) for s in ui.case_summaries(conn, now)]
 left = lambda c: wf.time_left(c, now).total_seconds()  # noqa: E731
 open_ = [r for r in rows if r[0].status != "완료"]
 m = st.columns(4)

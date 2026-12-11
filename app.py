@@ -2,7 +2,7 @@ import streamlit as st
 
 from sr_validator import ui_common as ui
 
-st.set_page_config(page_title="S/R 검증기", layout="wide")
+st.set_page_config(page_title="S/R 검증기", layout="wide", initial_sidebar_state="expanded")
 ui.new_run()
 try:
     user = ui.current_user()
