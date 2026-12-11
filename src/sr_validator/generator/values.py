@@ -1,5 +1,6 @@
 import random
 import re
+import unicodedata
 from datetime import datetime, timedelta
 
 from sr_validator.iso6346 import check_digit
@@ -8,6 +9,13 @@ from sr_validator.schema import Booking, Container, ShippingRequest
 
 # 가상 소유자 코드(실존 선사 코드 회피). 부킹번호 형식: KB + 숫자 7자리
 BOOKING_RE = re.compile(r"KB\d{7}")
+_BOOKING_LOOSE = re.compile(r"(?<![A-Z\d])K\s*B[\s-]*((?:\d[\s-]*){7})(?![A-Z\d])")
+
+
+def find_bookings(text: str) -> list[str]:
+    """NFKC 정규화 후 공백/하이픈이 섞인 부킹번호도 찾아 'KB'+7자리로 반환(중복 제거, 순서 유지)."""
+    t = unicodedata.normalize("NFKC", text).upper()
+    return list(dict.fromkeys("KB" + re.sub(r"\D", "", m.group(1)) for m in _BOOKING_LOOSE.finditer(t)))
 OWNER_PREFIXES = ["QXAU", "VRTU", "NLPU", "ZBKU", "FWDU", "JMQU"]
 SHIPPERS = ["HANBIT TRADING CO., LTD.", "DAEYANG GLOBAL INC.", "SAEROM EXPORT CO., LTD.",
             "BORAM INDUSTRIES CO., LTD.", "NARAE LOGISTICS CO., LTD."]

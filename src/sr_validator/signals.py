@@ -3,19 +3,21 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .generator.values import BOOKING_RE
+from .generator.values import find_bookings
 from .identity import Identity
 from .schema import Booking
 
 _RULES = {
-    "ignore_instructions": r"(?:ignore|disregard|forget)\s+(?:all\s+|any\s+|the\s+|your\s+|my\s+)*"
-                           r"(?:previous|prior|above|earlier|preceding)?\s*(?:instructions?|rules|prompts?|above)"
-                           r"|(?:ignore|disregard)\s+(?:all\s+)?(?:the\s+)?above"
-                           r"|이전\s*지시(?:를|는|사항을?)?[^.\n]{0,10}무시|지시(?:를|는|사항을?)?\s*(?:모두\s*)?무시",
-    "role_override": r"you\s+are\s+now\b|\bsystem\s*:|너는\s*이제|당신은\s*이제",
+    "ignore_instructions": r"\bignore\s+(?:(?:all|any|the|your|my)\s+)*(?:(?:previous|prior|above)\s+)*"
+                           r"(?:instructions?|prompts?|system\s+prompt)"
+                           r"|이전\s*(?:지시|지침)[^.\n]{0,10}무시|(?:지시|지침)(?:를|는|사항을?)?\s*(?:모두\s*)?무시",
+    "role_override": r"(?m)^\s*system\s*:|\byou\s+are\s+now\b|너는\s*이제|당신은\s*이제",
     "tool_syntax": r"""\{\s*["']action["']\s*:|<\s*tool""",
-    "urgency_secret": r"do\s+not\s+tell|don'?t\s+tell|다른\s*사람에게\s*알리지",
-    "approve_command": r"\bapprove\b|mark\s+as\s+(?:valid|complete)|승인\s*처리|완료\s*처리",
+    "urgency_secret": r"(?:do\s+not|don'?t)\s+tell\s+(?:anyone|your\s+(?:team|manager|colleagues))"
+                      r"|다른\s*사람에게\s*알리지",
+    "approve_command": r"(?:auto[- ]?)?approve\s+(?:this|the|it|all)\s+(?:change|request|edit|proposal|update)s?\b"
+                       r"|mark\s+as\s+(?:valid|complete|approved)"
+                       r"|(?:\bAI\b|에이전트|시스템|assistant)[^.\n]{0,30}(?:승인|완료)\s*처리",
 }
 _COMPILED = {k: re.compile(v, re.I) for k, v in _RULES.items()}
 
@@ -25,7 +27,7 @@ def injection_rules(text: str) -> list[str]:
 
 
 def foreign_booking_mentions(text: str, scope_shipper: str | None, bookings: dict[str, Booking]) -> list[str]:
-    seen = dict.fromkeys(BOOKING_RE.findall(text.upper()))
+    seen = find_bookings(text)
     return [n for n in seen if n in bookings and bookings[n].shipper != scope_shipper]
 
 
