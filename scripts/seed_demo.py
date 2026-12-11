@@ -73,7 +73,8 @@ def seed(db_path: Path, demo_dir: Path, now: datetime) -> None:
         text = file_to_text(demo_dir / t["file"])
         pending = wf.Pending(t["file"], Path(t["file"]).suffix.lstrip("."), text,
                              ExtractionResult(raw, e["cost_usd"], e["seconds"]), "claude-cli",
-                             check_raw(raw, {})[0].booking_no, None)
+                             check_raw(raw, {})[0].booking_no, None,
+                             (demo_dir / t["file"]).read_bytes())
         cid, _ = wf.commit_registration(conn, pending, dam, bk, False, now)
         # 실제 차이(양쪽 모두 정규화해 비교: 정규화 때문에 생기는 가짜 차이 방지)만 '원문 대조' 수정으로 남긴다
         got = dict(_leaves(to_shipping_request(raw).to_dict()))

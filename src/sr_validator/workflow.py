@@ -15,6 +15,7 @@ from sr_validator.store import (REASON_TYPES, Case, HistoryEntry, Version,
                                 find_case, get_case, latest_version, list_history)
 
 SEOUL = ZoneInfo("Asia/Seoul")  # si_cutoff 문자열(타임존 없음)은 서울 현지 시각으로 본다
+MAX_FILE_BYTES = 10 * 1024 * 1024
 _DENIED = {"register": "등록", "edit": "수정", "ack": "확인", "complete": "완료 처리",
            "assign": "배정", "contact": "연락 기록"}
 
@@ -32,6 +33,7 @@ class Pending:
     extractor: str
     booking_no: str | None
     existing_case_id: int | None
+    file_bytes: bytes = b""
 
 
 @dataclass
@@ -73,18 +75,21 @@ def prepare_registration(path: Path, user, extractor=extract_with_claude, *, con
     """파일 읽기·추출만 한다(DB 쓰기 없음). 같은 부킹번호 건이 있으면 existing_case_id로 알려 준다."""
     _require(user, "register")
     path = Path(path)
+    if path.exists() and path.stat().st_size > MAX_FILE_BYTES:  # 없는 파일은 file_to_text가 형식 오류로 알린다
+        raise ValueError("파일이 너무 큽니다(10MB 이하)")
     text = file_to_text(path)
+    data = path.read_bytes()
     ext = extractor(text)
     booking_no = check_raw(ext.raw, {})[0].booking_no
     existing = find_case(conn, booking_no) if booking_no else None
     f = getattr(extractor, "func", extractor)  # functools.partial 벗기기
     name = extractor_name or ("claude-cli" if f is extract_with_claude else getattr(f, "__name__", "custom"))
     return Pending(path.name, path.suffix.lower().lstrip("."), text, ext, name, booking_no,
-                   existing.id if existing else None)
+                   existing.id if existing else None, data)
 
 
 def _new_version(conn, cid, p: Pending, user, now) -> int:
-    v = _add_version(conn, cid, p.filename, p.fmt, p.text, p.extraction, p.extractor, now)
+    v = _add_version(conn, cid, p.filename, p.fmt, p.text, p.extraction, p.extractor, now, p.file_bytes)
     _log(conn, user, cid, v, "new_version", new=f"v{v}")
     return v
 

@@ -307,3 +307,21 @@ def test_complete_twice_rejected(conn, users, bookings, hs_case):
     with pytest.raises(ValueError, match="완료된 건입니다"):
         wf.complete(conn, cid, users["damdang"], bookings, "again")
     assert len(list_history(conn, cid)) == n
+
+
+def test_commit_stores_original_bytes(conn, users, bookings, tmp_path):
+    from sr_validator.store import get_version_file
+    f = tmp_path / "sr.txt"
+    f.write_bytes(b"S/R KB0001 \xed\x95\x9c")
+    p = wf.prepare_registration(f, users["damdang"], fake({"booking_no": "KB0001"}), conn=conn)
+    cid, v = wf.commit_registration(conn, p, users["damdang"], bookings, False, NOW)
+    assert get_version_file(conn, cid, v) == ("sr.txt", "txt", b"S/R KB0001 \xed\x95\x9c")
+
+
+def test_prepare_rejects_over_10mb_before_extractor(conn, users, tmp_path):
+    f = tmp_path / "big.txt"
+    f.write_bytes(b"x" * (wf.MAX_FILE_BYTES + 1))
+    calls = []
+    with pytest.raises(ValueError, match=r"파일이 너무 큽니다\(10MB 이하\)"):
+        wf.prepare_registration(f, users["damdang"], lambda t: calls.append(t), conn=conn)
+    assert calls == []

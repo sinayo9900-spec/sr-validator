@@ -106,6 +106,8 @@ def connect(path: Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
     create_schema(conn)
+    if "file_bytes" not in [r["name"] for r in conn.execute("PRAGMA table_info(versions)")]:
+        conn.execute("ALTER TABLE versions ADD COLUMN file_bytes BLOB")  # 구 DB 이전: 기존 행 보존
     return conn
 
 
@@ -168,15 +170,25 @@ def utc_iso(dt: datetime) -> str:
 
 
 def _add_version(conn, case_id, filename, fmt, text, extraction: ExtractionResult,
-                extractor: str, now: datetime) -> int:
+                extractor: str, now: datetime, file_bytes: bytes | None = None) -> int:
     n = conn.execute("SELECT COALESCE(MAX(version_no),0)+1 FROM versions WHERE case_id=?",
                      (case_id,)).fetchone()[0]
     conn.execute(
         "INSERT INTO versions(case_id,version_no,filename,fmt,text,raw_json,extractor,"
-        "cost_usd,seconds,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        "cost_usd,seconds,created_at,file_bytes) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         (case_id, n, filename, fmt, text, json.dumps(extraction.raw, ensure_ascii=False),
-         extractor, extraction.cost_usd, extraction.seconds, utc_iso(now)))
+         extractor, extraction.cost_usd, extraction.seconds, utc_iso(now), file_bytes))
     return n
+
+
+# file_bytes(BLOB)는 목록·조회에 싣지 않는다: get_version_file로만 읽는다
+_VCOLS = ("id,case_id,version_no,filename,fmt,text,raw_json,extractor,cost_usd,seconds,created_at")
+
+
+def get_version_file(conn, case_id: int, version_no: int) -> tuple[str, str, bytes] | None:
+    r = conn.execute("SELECT filename,fmt,file_bytes FROM versions WHERE case_id=? AND version_no=?",
+                     (case_id, version_no)).fetchone()
+    return (r["filename"], r["fmt"], r["file_bytes"]) if r and r["file_bytes"] is not None else None
 
 
 def _version_from_row(row) -> Version:
@@ -186,7 +198,7 @@ def _version_from_row(row) -> Version:
 
 
 def latest_version(conn, case_id) -> Version:
-    row = conn.execute("SELECT * FROM versions WHERE case_id=? ORDER BY version_no DESC LIMIT 1",
+    row = conn.execute(f"SELECT {_VCOLS} FROM versions WHERE case_id=? ORDER BY version_no DESC LIMIT 1",
                        (case_id,)).fetchone()
     if row is None:
         raise KeyError(case_id)
@@ -195,7 +207,7 @@ def latest_version(conn, case_id) -> Version:
 
 def list_versions(conn, case_id) -> list[Version]:
     out = []
-    for r in conn.execute("SELECT * FROM versions WHERE case_id=? ORDER BY version_no DESC", (case_id,)):
+    for r in conn.execute(f"SELECT {_VCOLS} FROM versions WHERE case_id=? ORDER BY version_no DESC", (case_id,)):
         out.append(_version_from_row(r))
     return out
 

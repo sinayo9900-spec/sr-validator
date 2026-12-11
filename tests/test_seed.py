@@ -80,3 +80,14 @@ def test_extract_demo_reextracts_only_changed(demo, monkeypatch, capsys):
     assert extract_demo.main() == 0 and calls == ["changed"]
     last = [json.loads(x) for x in (demo / "extractions.jsonl").read_text(encoding="utf-8").splitlines()][-1]
     assert last["id"] == "0002" and last["text_sha256"]
+
+
+def test_seed_stores_bytes_for_all_cases(demo, tmp_path):
+    from sr_validator.store import get_version_file
+    seed(tmp_path / "t.db", demo, NOW)
+    conn = connect(tmp_path / "t.db")
+    cases = list_cases(conn)
+    assert cases
+    for c in cases:
+        name, _, data = get_version_file(conn, c.id, 1)
+        assert data == (demo / name).read_bytes()

@@ -111,3 +111,35 @@ def test_get_user_unknown_runs_verify(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(st, "verify_password", lambda p, h: calls.append(h) or False)
     assert get_user(conn, "ghost", "x") is None and calls == [st._DUMMY_HASH]
+
+
+def test_get_version_file_none_when_missing(tmp_path):
+    from sr_validator.store import get_version_file
+    conn = connect(tmp_path / "a.db")
+    with conn:
+        cid = mkcase(conn)
+        _add_version(conn, cid, "a.txt", "txt", "t", ExtractionResult({}, None, 0), "x", NOW)
+        _add_version(conn, cid, "b.txt", "txt", "t", ExtractionResult({}, None, 0), "x", NOW, file_bytes=b"PK")
+    assert get_version_file(conn, cid, 1) is None
+    assert get_version_file(conn, cid, 2) == ("b.txt", "txt", b"PK")
+    assert get_version_file(conn, cid, 9) is None
+
+
+def test_connect_adds_file_bytes_column_to_old_db(tmp_path):
+    p = tmp_path / "old.db"
+    raw = sqlite3.connect(p)
+    raw.executescript("""
+    CREATE TABLE cases(id INTEGER PRIMARY KEY, booking_no TEXT NOT NULL UNIQUE, vessel_voyage TEXT, shipper TEXT,
+      pol TEXT, pod TEXT, si_cutoff TEXT, status TEXT NOT NULL DEFAULT '검토 대기', assignee TEXT);
+    CREATE TABLE versions(id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL, version_no INTEGER NOT NULL,
+      filename TEXT, fmt TEXT, text TEXT, raw_json TEXT NOT NULL, extractor TEXT, cost_usd REAL,
+      seconds REAL, created_at TEXT, UNIQUE(case_id, version_no));
+    INSERT INTO cases(booking_no) VALUES ('K1');
+    INSERT INTO versions(case_id,version_no,filename,raw_json) VALUES (1,1,'a.txt','{}');
+    """)
+    raw.commit()
+    raw.close()
+    conn = connect(p)
+    assert "file_bytes" in [r["name"] for r in conn.execute("PRAGMA table_info(versions)")]
+    assert conn.execute("SELECT filename FROM versions").fetchone()[0] == "a.txt"
+    assert latest_version(conn, 1).filename == "a.txt"
