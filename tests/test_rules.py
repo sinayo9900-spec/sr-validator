@@ -126,7 +126,7 @@ def test_booking_no_case_and_space_insensitive(clean_sr, bookings):
 
 
 def test_vessel_voyage_case_space_insensitive(clean_sr, bookings):
-    assert validate(replace(clean_sr, vessel_voyage="kmtc  seoul 2612e"), bookings) == []
+    assert validate(replace(clean_sr, vessel_voyage="sunrise  star 2612e"), bookings) == []
 
 
 def test_pol_stays_exact(clean_sr, bookings):

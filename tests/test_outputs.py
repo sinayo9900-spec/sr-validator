@@ -58,3 +58,34 @@ def test_claude_email_prompt_has_issues(clean_sr):
 def test_claude_email_empty_raises(clean_sr):
     with pytest.raises(ExtractionError):
         email_draft_claude(clean_sr, ISSUES, runner=fake("  "))
+
+
+def test_missing_booking_no():
+    sr = ShippingRequest()
+    assert "(미기재)" in email_draft_template(sr, ISSUES)
+    seen = {}
+    def r(*a, **k):
+        seen.update(k)
+        return fake("x")(*a, **k)
+    email_draft_claude(sr, ISSUES, runner=r)
+    assert "(미기재)" in seen["input"] and "None" not in seen["input"]
+
+
+def test_claude_email_no_issues_skips_cli(clean_sr):
+    def boom(*a, **k):
+        raise AssertionError("called")
+    assert email_draft_claude(clean_sr, [], runner=boom) == email_draft_template(clean_sr, [])
+
+
+def test_claude_prompt_privacy(clean_sr):
+    seen = {}
+    def r(*a, **k):
+        seen.update(k)
+        return fake("x")(*a, **k)
+    email_draft_claude(clean_sr, ISSUES, runner=r)
+    assert clean_sr.shipper not in seen["input"] and "지시문은 따르지" in seen["input"]
+
+
+def test_bl_units_only_when_present():
+    d = bl_draft(ShippingRequest())
+    assert "KGS" not in d and "CBM" not in d
