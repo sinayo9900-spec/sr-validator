@@ -87,3 +87,11 @@ def test_load_bom_and_bad_header(tmp_path):
     p.write_text("a,b\n1,2\n", encoding="utf-8")
     with pytest.raises(ValueError, match="명부 CSV 열은"):
         load_contacts(p)
+
+
+def test_header_name_checked_even_with_display_arg():
+    assert judge('"Kim Minsu" <ceo@gmail.com>', "Bob", None, C).level == "mismatch"
+
+
+def test_display_name_none():
+    assert judge("kim@acme-trading.com", None, None, C).level == "verified"

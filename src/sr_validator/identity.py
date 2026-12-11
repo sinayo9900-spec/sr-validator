@@ -60,13 +60,14 @@ def judge(from_addr: str, display_name: str, reply_to: str | None, contacts: lis
         rts = [a.strip().lower() for _, a in getaddresses([reply_to])]
         if not rts or any(a != frm for a in rts):  # 깨졌거나 여러 개면 불일치
             risky.append(("mismatch", "회신 주소가 보낸 주소와 다름"))
-    name = display_name.strip() or parseaddr(from_addr)[0]
-    named = [c for c in contacts if name.strip() and _name(c.name) == _name(name)]
-    if named and not any(_addr(c.email) == frm for c in named):
-        risky.append(("mismatch", "명부 이름과 같지만 주소가 다름"))
-    shown = _addr(name)
-    if shown != frm and any(_addr(c.email) == shown for c in contacts):
-        risky.append(("mismatch", "표시 이름에 명부 주소"))
+    # 인자로 받은 이름과 From 헤더 속 이름을 모두 검사(어느 쪽으로 사칭해도 잡히게)
+    for name in {(display_name or "").strip(), parseaddr(from_addr)[0].strip()} - {""}:
+        named = [c for c in contacts if _name(c.name) == _name(name)]
+        if named and not any(_addr(c.email) == frm for c in named):
+            risky.append(("mismatch", "명부 이름과 같지만 주소가 다름"))
+        shown = _addr(name)
+        if shown != frm and any(_addr(c.email) == shown for c in contacts):
+            risky.append(("mismatch", "표시 이름에 명부 주소"))
     if not exact:
         d = _domain(frm)
         for c in contacts:
