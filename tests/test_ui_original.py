@@ -64,3 +64,9 @@ def test_csp_script_hash():
 def test_mail_marks_case_insensitive():
     h = mail_html(Mail([], "to sgsin now", []), [Target("k", "k", "error", ("SGSIN",))], None)
     assert "<mark" in h and ">sgsin</mark>" in h
+
+
+def test_highlight_unicode_casefold_no_crash():
+    from sr_validator.view import highlight
+    assert "<mark" in highlight("to ſgsin now", {"SGSIN": "error"})
+    assert "<mark" in highlight("x ıstanbul", {"ISTANBUL": "error"})

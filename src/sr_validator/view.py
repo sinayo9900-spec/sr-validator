@@ -98,14 +98,15 @@ def sort_rows(rows: list[Row], mode: Literal["problems_first", "document"]) -> l
 
 
 def highlight(text: str, marks: dict[str, Literal["error", "warning", "fixed"]]) -> str:
-    esc = {html.escape(k).lower(): v for k, v in marks.items() if k}
+    esc = {html.escape(k): v for k, v in marks.items() if k}
     out = html.escape(text)
     if not esc:
         return out
     def alt(k):  # 값이 글자·숫자로 시작/끝나면 단어 경계에서만 맞춘다(짧은 값이 다른 낱말 속에 걸리지 않게)
         return (r"\b" if k[0].isalnum() else "") + re.escape(k) + (r"\b" if k[-1].isalnum() else "")
-    pat = re.compile("|".join(alt(k) for k in sorted(esc, key=len, reverse=True)), re.I)
-    return pat.sub(lambda m: f'<mark style="background:{_COLORS[esc[m.group(0).lower()]]}">{m.group(0)}</mark>', out)
+    keys = sorted(esc, key=len, reverse=True)  # 매치 글자를 다시 찾지 않고 그룹 번호로 상태를 찾는다(유니코드 대소문자 안전)
+    pat = re.compile("|".join(f"(?P<g{i}>{alt(k)})" for i, k in enumerate(keys)), re.I)
+    return pat.sub(lambda m: f'<mark style="background:{_COLORS[esc[keys[int(m.lastgroup[1:])]]]}">{m.group(0)}</mark>', out)
 
 
 @dataclass
