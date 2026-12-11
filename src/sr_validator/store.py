@@ -1,10 +1,10 @@
 import json
 import sqlite3
 from dataclasses import dataclass, fields
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
-from sr_validator.auth import hash_password, verify_password
+from sr_validator.auth import ROLES, hash_password, verify_password
 from sr_validator.extract.claude_cli import ExtractionResult
 
 
@@ -58,21 +58,36 @@ class HistoryEntry:
     reason_type: str | None
 
 
-_SCHEMA = """
+STATUSES = ("검토 대기", "화주 확인 중", "완료")
+KINDS = ("edit", "ack", "complete", "force_complete", "new_version", "assign", "contact", "status")
+REASON_TYPES = ("ai_misread", "doc_error")
+# 존재하지 않는 사용자도 같은 시간이 걸리도록 검증에 쓰는 더미 해시
+_DUMMY_HASH = "pbkdf2_sha256$200000$" + "00" * 16 + "$" + "00" * 32
+
+
+def _in(values) -> str:
+    return "(" + ",".join(f"'{v}'" for v in values) + ")"
+
+
+_SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS users(
-  username TEXT PRIMARY KEY, pw_hash TEXT NOT NULL, role TEXT NOT NULL, display_name TEXT NOT NULL);
+  username TEXT PRIMARY KEY, pw_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN {_in(ROLES)}), display_name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS cases(
   id INTEGER PRIMARY KEY, booking_no TEXT NOT NULL UNIQUE, vessel_voyage TEXT, shipper TEXT,
-  pol TEXT, pod TEXT, si_cutoff TEXT, status TEXT NOT NULL DEFAULT '검토 대기', assignee TEXT);
+  pol TEXT, pod TEXT, si_cutoff TEXT, status TEXT NOT NULL DEFAULT '검토 대기' CHECK(status IN {_in(STATUSES)}), assignee TEXT);
 CREATE TABLE IF NOT EXISTS versions(
   id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES cases(id), version_no INTEGER NOT NULL,
   filename TEXT, fmt TEXT, text TEXT, raw_json TEXT NOT NULL, extractor TEXT, cost_usd REAL,
   seconds REAL, created_at TEXT, UNIQUE(case_id, version_no));
 CREATE TABLE IF NOT EXISTS history(
   id INTEGER PRIMARY KEY, at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  username TEXT, case_id INTEGER REFERENCES cases(id), version_no INTEGER, kind TEXT NOT NULL,
-  field TEXT, old_value TEXT, new_value TEXT, reason TEXT, reason_type TEXT);
+  username TEXT, case_id INTEGER REFERENCES cases(id), version_no INTEGER, kind TEXT NOT NULL CHECK(kind IN {_in(KINDS)}),
+  field TEXT, old_value TEXT, new_value TEXT, reason TEXT,
+  reason_type TEXT CHECK(reason_type IS NULL OR reason_type IN {_in(REASON_TYPES)}));
 CREATE TRIGGER IF NOT EXISTS history_no_update BEFORE UPDATE ON history
+  BEGIN SELECT RAISE(ABORT, '이력은 수정·삭제할 수 없습니다'); END;
+CREATE TRIGGER IF NOT EXISTS history_no_replace BEFORE INSERT ON history
+  WHEN NEW.id IS NOT NULL AND EXISTS(SELECT 1 FROM history WHERE id=NEW.id)
   BEGIN SELECT RAISE(ABORT, '이력은 수정·삭제할 수 없습니다'); END;
 CREATE TRIGGER IF NOT EXISTS history_no_delete BEFORE DELETE ON history
   BEGIN SELECT RAISE(ABORT, '이력은 수정·삭제할 수 없습니다'); END;
@@ -106,7 +121,8 @@ def add_user(conn, username, password, role, display_name) -> None:
 
 def get_user(conn, username, password) -> User | None:
     row = conn.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
-    if row is None or not verify_password(password, row["pw_hash"]):
+    ok = verify_password(password, row["pw_hash"] if row else _DUMMY_HASH)
+    if row is None or not ok:
         return None
     return _build(User, row)
 
@@ -135,6 +151,12 @@ def list_cases(conn) -> list[Case]:
     return [_build(Case, r) for r in conn.execute("SELECT * FROM cases ORDER BY id")]
 
 
+def _utc_iso(dt: datetime) -> str:
+    # naive는 UTC로 간주. history.at과 같은 형식
+    dt = dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+    return dt.strftime("%Y-%m-%dT%H:%M:%S.") + f"{dt.microsecond // 1000:03d}Z"
+
+
 def add_version(conn, case_id, filename, fmt, text, extraction: ExtractionResult,
                 extractor: str, now: datetime) -> int:
     with conn:
@@ -144,7 +166,7 @@ def add_version(conn, case_id, filename, fmt, text, extraction: ExtractionResult
             "INSERT INTO versions(case_id,version_no,filename,fmt,text,raw_json,extractor,"
             "cost_usd,seconds,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
             (case_id, n, filename, fmt, text, json.dumps(extraction.raw, ensure_ascii=False),
-             extractor, extraction.cost_usd, extraction.seconds, now.isoformat()))
+             extractor, extraction.cost_usd, extraction.seconds, _utc_iso(now)))
     return n
 
 
@@ -171,7 +193,7 @@ def list_history(conn, case_id: int | None = None) -> list[HistoryEntry]:
     sql, args = "SELECT * FROM history", ()
     if case_id is not None:
         sql, args = sql + " WHERE case_id=?", (case_id,)
-    return [_build(HistoryEntry, r) for r in conn.execute(sql + " ORDER BY id DESC", args)]
+    return [_build(HistoryEntry, r) for r in conn.execute(sql + " ORDER BY at DESC, id DESC", args)]
 
 
 def set_status(conn, case_id, status) -> None:

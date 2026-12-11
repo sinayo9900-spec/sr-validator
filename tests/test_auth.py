@@ -9,7 +9,8 @@ def test_password_roundtrip():
     assert h != hash_password("demo1234")  # 솔트가 매번 다름
 
 
-@pytest.mark.parametrize("stored", ["", "abc", "pbkdf2_sha256$x$y$z", "md5$1$aa$bb"])
+@pytest.mark.parametrize("stored", ["", "abc", "pbkdf2_sha256$x$y$z", "md5$1$aa$bb",
+                                    "pbkdf2_sha256$99999999999999999999$aa$bb", "pbkdf2_sha256$0$aa$bb"])
 def test_verify_malformed_is_false(stored):
     assert verify_password("demo1234", stored) is False
 

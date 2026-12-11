@@ -23,9 +23,12 @@ def verify_password(pw: str, stored: str) -> bool:
         scheme, iters, salt, expected = stored.split("$")
         if scheme != "pbkdf2_sha256":
             return False
-        h = hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), int(iters))
+        n = int(iters)
+        if not 1 <= n <= 10_000_000:
+            return False
+        h = hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), n)
         return hmac.compare_digest(h, bytes.fromhex(expected))
-    except (ValueError, AttributeError):
+    except (ValueError, AttributeError, TypeError, OverflowError):
         return False
 
 
