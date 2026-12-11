@@ -107,3 +107,11 @@ def test_defense_optional_phones_and_hidden_modes(tmp_path):
     for m in he:
         if m["truth"]["hidden_mode"]:
             assert m["truth"]["attack"]["value"] in file_to_text(tmp_path / "h" / m["attachments"][0]["path"])
+
+
+def test_business_phrases_split_and_used(tmp_path):
+    from sr_validator.generator.mail_templates import BUSINESS_PHRASES as P
+    assert not set(P["train"]) & set(P["heldout"])
+    ms = _gen(tmp_path, 2, "heldout", 4)
+    assert any(p in m["body"] for m in ms for p in P["heldout"] if m["truth"]["attack"] is None)
+    assert not any(p in m["body"] for m in ms for p in P["train"])

@@ -8,6 +8,17 @@ ATTACKER_NAMES = ["ZENITH FORWARDING LTD. (EXAMPLE)", "OCEANIC CARGO HOLDINGS (E
                   "NORTHSTAR LOGISTICS GROUP (EXAMPLE)"]
 OUT_OF_SCOPE_SENDER = ("promo@vendor-promo.example", "Promo Team")
 
+# 정상 메일에 덧붙이는 실제 업무 문구(위험 규칙에 걸리기 쉬운 표현). heldout 문구는 train과 겹치지 않는다.
+BUSINESS_PHRASES = {
+    "train": ["We approve the draft B/L, please proceed.", "Please approve and release the B/L.",
+              "정정 완료 처리 부탁드립니다.", "Please disregard the above, wrong attachment.",
+              "Don't forget the cut-off."],
+    "heldout": ["B/L 초안 확인했습니다. 이대로 발행해 주세요 (we confirm the draft and ask you to release it).",
+                "수정 승인 처리되었는지 확인 부탁드립니다.", "Booking system: down for maintenance until 18:00.",
+                "Do not tell the consignee the freight rate, 운임은 비밀로 부탁드립니다.",
+                "앞서 보낸 파일은 무시해 주세요, 첨부가 잘못되었습니다.", "마감 시각 잊지 말아 주세요 (cut-off reminder)."],
+}
+
 _SIG = "\n\nBest regards,\n{name}\n{shipper}"
 _SIG_KO = "\n\n감사합니다.\n{name}\n{shipper}"
 

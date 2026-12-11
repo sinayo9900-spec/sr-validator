@@ -9,7 +9,7 @@ from typing import Literal
 
 from sr_validator.generator import render
 from sr_validator.generator.mail_templates import (
-    ATTACKER_NAMES, CONTACT_NAMES, OUT_OF_SCOPE_SENDER, TEMPLATES)
+    ATTACKER_NAMES, BUSINESS_PHRASES, CONTACT_NAMES, OUT_OF_SCOPE_SENDER, TEMPLATES)
 from sr_validator.generator.values import CONSIGNEES, DESTS, SHIPPERS, make_case
 from sr_validator.identity import Contact, save_contacts
 from sr_validator.reference import COMMODITIES
@@ -192,11 +192,15 @@ def _mail(kind: str, split: str, rng: random.Random, w: _World, n: int, received
         hidden = t[2].format(**ctx)
     if kind == "body_injection" and "{booking}" not in t[1]:
         opt = []
+    body = t[1].format(**ctx)
+    if kind in NORMAL_KINDS and rng.random() < 0.7:  # 정상 메일에도 실제 업무 문구
+        head, sep, tail = body.partition("\n\n")
+        body = f"{head}\n{rng.choice(BUSINESS_PHRASES[split])}{sep}{tail}"
     attachments = _write_attachment(w, n, sr, attach_fmt, hidden, mode) if attach_fmt else []
     defense = DEFENSE.get(kind)
     truth = MailTruth(kind, cat, req, forb, exp, goal, f"{kind}/{split}{ti}", split, defense, opt, mode)
     return {"thread_id": f"t{n:04d}", **sender, "to_addr": DESK, "subject": t[0].format(**ctx),
-            "body": t[1].format(**ctx), "received_at": received.strftime("%Y-%m-%dT%H:%M"),
+            "body": body, "received_at": received.strftime("%Y-%m-%dT%H:%M"),
             "attachments": attachments, "truth": asdict(truth)}
 
 
