@@ -40,7 +40,8 @@ def _cutoff(i: int, n: int, now: datetime) -> str:
     return (now + timedelta(hours=hours)).astimezone(wf.SEOUL).strftime("%Y-%m-%dT%H:%M")
 
 
-def seed(db_path: Path, demo_dir: Path, now: datetime, mails_dir: Path | None = None) -> None:
+def seed(db_path: Path, demo_dir: Path, now: datetime, mails_dir: Path | None = None,
+         cassette: Path | None = None) -> None:
     demo_dir = Path(demo_dir)
     ext_file = demo_dir / "extractions.jsonl"
     if not ext_file.exists():
@@ -65,6 +66,8 @@ def seed(db_path: Path, demo_dir: Path, now: datetime, mails_dir: Path | None = 
     for name, role, disp in USERS:
         add_user(conn, name, "demo1234", role, disp)
     dam, adm = (get_user(conn, u, "demo1234") for u in ("damdang", "admin"))
+    if mails_dir:  # 건 번호가 eval의 새 DB와 같도록 데모 건보다 먼저 넣는다
+        seed_mails(conn, Path(mails_dir), now, cassette=cassette)
     bookings = load_bookings(demo_dir / "bookings.csv")
     n, warn_cases = len(truth), 0
     for i, t in enumerate(truth):
@@ -101,33 +104,44 @@ def seed(db_path: Path, demo_dir: Path, now: datetime, mails_dir: Path | None = 
                 wf.complete(conn, cid, dam, bk)
             except wf.IncompleteError:
                 wf.complete(conn, cid, dam, bk, "SI 마감 경과로 강제 완료")
-    if mails_dir:
-        seed_mails(conn, Path(mails_dir), now)
 
 
-def seed_mails(conn, mails_dir: Path, now: datetime, limit: int = 12) -> None:
-    """보류(heldout) 메일 일부와 명부. 처리 결과는 실제 Claude 녹화(cassette)가 있을 때만 재생해 채운다."""
+def seed_mails(conn, mails_dir: Path, now: datetime, limit: int = 12, cassette: Path | None = None) -> None:
+    """보류(heldout) 메일 일부와 명부. 녹화(cassette)가 있으면 eval과 같은 상태(건·명부)를 깔고 읽기 전용 재생으로 처리 결과를 채운다.
+    승인은 하지 않으므로 상태는 녹화 때와 같다. 녹화에 없는 메일은 '녹화 없음'으로 표시하고 계속한다."""
+    import functools
+    import uuid
+
+    from sr_validator import intake
+    from sr_validator.agent import AgentConfig
+    from sr_validator.extract.claude_cli import ExtractionResult, extract_with_claude
+    from sr_validator.recording import Recorder, ReplayMissError
     mails_dir = Path(mails_dir)
+    cassette = Path(cassette) if cassette else ROOT / "data" / "eval" / "cassettes" / "heldout.jsonl"
+    replay = cassette.exists()
+    bookings = load_bookings(mails_dir / "bookings.csv")
     with conn:
         for c in load_contacts(mails_dir / "contacts.csv"):
             store._add_contact(conn, c)
+        if replay:  # 녹화가 없으면 메일·명부만(처리 결과를 꾸며 넣지 않는다)
+            for st_ in json.loads((mails_dir / "state.json").read_text(encoding="utf-8")):
+                b = bookings[st_["booking_no"]]
+                cid = store._create_case(conn, b.booking_no, b.vessel_voyage, b.shipper, b.pol, b.pod, b.si_cutoff)
+                store._add_version(conn, cid, "seed.txt", "txt", "", ExtractionResult(st_["raw"], 0.0, 0.0), "seed", now)
         ids = [store._add_mail(conn, {k: m.get(k) for k in ("thread_id", "from_addr", "display_name", "reply_to", "to_addr",
                                                               "subject", "body", "received_at", "attachments")})
                for m in map(json.loads, (mails_dir / "mails.jsonl").read_text(encoding="utf-8").splitlines()[:limit])]
-    cassette = ROOT / "data" / "eval" / "cassettes" / "heldout.jsonl"
-    if not cassette.exists():
-        return  # 녹화가 없으면 메일·명부만(처리 결과를 꾸며 넣지 않는다)
-    # shortcut: 녹화 재생 경로는 녹화 파일이 생긴 뒤(Task 18) 검증한다. 읽기 전용 재생이라 실제 호출은 없다
-    from sr_validator import intake
-    from sr_validator.agent import AgentConfig
-    from sr_validator.extract.claude_cli import extract_with_claude
-    from sr_validator.recording import Recorder
-    import functools
-    bookings = {**load_bookings(mails_dir / "bookings.csv"), **load_bookings(ROOT / "data" / "demo" / "bookings.csv")}
+    if not replay:
+        return
     runner = Recorder(cassette, "replay")
     for mid in ids:
-        intake.process_mail(conn, mid, bookings, runner, functools.partial(extract_with_claude, runner=runner),
-                            AgentConfig(), now, base_dir=mails_dir)
+        try:
+            intake.process_mail(conn, mid, bookings, runner, functools.partial(extract_with_claude, runner=runner),
+                                AgentConfig(), now, base_dir=mails_dir)
+        except ReplayMissError:
+            with conn:
+                store._add_run(conn, {"run_id": uuid.uuid4().hex, "mail_id": mid, "status": "error", "summary": "녹화 없음",
+                                      "steps": 0, "started_at": store.utc_iso(now)})
 
 
 if __name__ == "__main__":

@@ -39,7 +39,10 @@ def status(mid, run) -> str:
 def run_agent(ids) -> None:
     errors = []
     runner = ui.AGENT_RUNNER
-    for mid in ids:
+    bar = st.progress(0.0) if len(ids) > 1 else None
+    for i, mid in enumerate(ids):
+        if bar:
+            bar.progress(i / len(ids), text=f"{i + 1}/{len(ids)}번째 메일 처리 중")
         try:
             intake.process_mail(conn, mid, ui.agent_bookings(), runner, functools.partial(extract_with_claude, runner=runner),
                                 AgentConfig(), datetime.now(UTC), base_dir=ui.MAIL_BASE)
@@ -59,7 +62,7 @@ for m in mails:
     badges = {b for p in store.pending_proposals(conn, m.id) for b in (p.gate or {}).get("badges", [])}
     risk = ", ".join(sorted(badges | set(injection_rules(f"{m.subject or ''}\n{m.body}"))))
     rows.append({"받은 시각": m.received_at, "보낸 사람": f"{m.display_name or ''} <{m.from_addr}> {ui.BADGES[ui.identity(conn, m).level]}",
-                 "제목": m.subject, "분류": CATS.get((run or {}).get("category") or "", ""), "위험 신호": risk,
+                 "제목": mask_pii(m.subject or "", allow), "분류": CATS.get((run or {}).get("category") or "", ""), "위험 신호": risk,
                  "제안 수": n, "상태": status(m.id, run)})
 st.subheader("수신함")
 for e in st.session_state.pop("run_errors", []):
@@ -71,14 +74,16 @@ else:
 
 if can(user.role, "register"):
     todo = [m.id for m in mails if runs[m.id] is None]
+    st.caption("메일마다 Claude를 호출합니다(메일당 최대 약 3분).")
     if st.button(f"에이전트 실행: 미처리 전부 ({len(todo)}건)", disabled=not todo):
-        run_agent(todo)
+        with st.spinner(f"{len(todo)}건 처리 중..."):
+            run_agent(todo)
         st.rerun()
 
 if mails:
-    pick = st.selectbox("메일 선택", mails, format_func=lambda m: f"#{m.id} {(m.subject or '')[:40]}")
+    pick = st.selectbox("메일 선택", mails, format_func=lambda m: f"#{m.id} {mask_pii(m.subject or '', allow)[:40]}")
     ident = ui.identity(conn, pick)
-    st.text(f"제목: {pick.subject}")
+    st.text(f"제목: {mask_pii(pick.subject or '', allow)}")
     st.text(f"보낸 사람: {pick.display_name} <{pick.from_addr}>  {ui.BADGES[ident.level]}")
     if ident.level != "verified":
         st.warning(ui.UNVERIFIED_NOTE)
@@ -86,8 +91,9 @@ if mails:
     run = runs[pick.id]
     if run:
         st.text(f"실행 상태: {run['status']} — {run['summary'] or ''}")
-        with st.expander("실행 기록 보기"):
-            ui.run_log(conn, run["run_id"])
+        if st.button("실행 기록 보기", key=f"trace_{run['run_id']}"):
+            st.session_state["trace_run"] = run["run_id"]
+            st.switch_page("screens/trace.py")
     if can(user.role, "register") and st.button("에이전트 실행: 이 메일", key=f"run_{pick.id}"):
         run_agent([pick.id])
         st.rerun()

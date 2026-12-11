@@ -178,13 +178,3 @@ def html_table(rows: list[dict]) -> None:
     body = "".join("<tr>" + "".join(f"<td style='padding:2px 8px;vertical-align:top'>{cell(v)}</td>" for v in r.values())
                    + "</tr>" for r in rows)
     st.markdown(f"<table style='width:100%;font-size:.85rem'><tr>{head}</tr>{body}</table>", unsafe_allow_html=True)
-
-
-def run_log(conn, run_id: str) -> None:
-    """실행 기록: 도구 호출만 보인다. 결과 본문·첨부 텍스트·file_b64는 싣지 않는다."""
-    rows = []
-    for c in run_tool_calls(conn, run_id):
-        a = {k: v for k, v in (c.args or {}).items() if k != "file_b64"} if isinstance(c.args, dict) else c.args
-        rows.append({"단계": c.step, "도구": c.tool, "구분": "감사 기록(도구 호출 아님)" if c.tool.startswith("(") else "도구 호출",
-                     "성공": c.ok, "오류": c.error or "", "인자(앞 200자)": json.dumps(a, ensure_ascii=False)[:200]})
-    html_table(rows) if rows else st.caption("기록된 도구 호출이 없습니다.")

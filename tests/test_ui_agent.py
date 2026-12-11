@@ -163,8 +163,10 @@ def test_run_log_hides_results_and_labels_audit_rows(app):
                              {"text": "FULL ATTACHMENT"}, None, NOW)
         store._add_tool_call(conn, "r1", 2, "(형식 오류)", {"response": "junk"}, False, None, "형식 오류", NOW)
     at = _open(app, "screens/approvals.py")
+    next(b for b in at.button if b.label == "실행 기록 보기").click()
+    at.run()  # 실행 기록 화면(⑪)으로 이동
     blob = " ".join(m.value for m in at.markdown if m.value.startswith("<table"))
-    assert "extract_attachment" in blob and "감사 기록" in blob
+    assert "extract_attachment" in blob and "감사(형식 오류/반복)" in blob
     assert "SECRET64" not in blob and "FULL ATTACHMENT" not in blob and "x" * 300 not in blob
 
 
@@ -185,3 +187,59 @@ def test_run_agent_button_uses_injected_runner(app, monkeypatch):
     at.run()
     assert not at.exception and calls
     assert _conn().execute("SELECT status FROM agent_runs").fetchone()[0] == "done"
+
+
+def _case_proposal(conn, mid, raw, prior):
+    cid = store.list_cases(conn)[0].id
+    with conn:
+        store._add_run(conn, {"run_id": "rc", "mail_id": mid, "status": "done", "steps": 1})
+        return store._add_proposal(conn, {
+            "run_id": "rc", "mail_id": mid, "case_id": cid, "case_version": store.latest_version(conn, cid).version_no,
+            "kind": "case", "tier": 3, "allowed": True, "needs_phone": False,
+            "payload": {"raw": raw, "prior_raw": prior, "booking_no": "KB1", "filename": "a.txt", "file_b64": "SECRET64"},
+            "gate": {"tier": 3, "reasons": [], "badges": []}}, NOW)
+
+
+def test_new_version_card_shows_changes(app):
+    conn = _conn()
+    _case_proposal(conn, _mail(conn), {"consignee": "NEW CO", "hs_code": "1"}, {"consignee": "OLD CO", "hs_code": "1"})
+    at = _open(app, "screens/approvals.py")
+    shown = "\n".join(t.value for t in at.text)
+    assert "새 버전 등록" in " ".join(m.value for m in at.markdown)
+    assert "consignee: OLD CO → NEW CO" in shown and "hs_code" not in shown and "SECRET64" not in shown
+
+
+def test_subject_and_evidence_masked(app):
+    conn = _conn()
+    with conn:
+        store._add_contact(conn, Contact("ALPHA CO", "Kim Roster", "kim@alpha.com", "+82-2-111-2222", "2026-01-01"))
+    mid = _mail(conn, subject="call 010-9999-8888 now")
+    _proposal(conn, mid, payload={"field": "x", "old_value": "010-9999-8888", "new_value": "010-1111-2222", "evidence": "tel 010-9999-8888"})
+    for page in ("screens/approvals.py", "screens/inbox.py"):
+        at = _open(app, page)
+        blob = " ".join([*(t.value for t in at.text), *(m.value for m in at.markdown),
+                         *(s.label for s in at.selectbox), *(o for s in at.selectbox for o in s.options)])
+        assert "010-9999-8888" not in blob and "010-1111-2222" not in blob
+
+
+def test_already_decided_shows_error(app, monkeypatch):
+    import sqlite3
+    _, pid = _setup(_conn(), needs_phone=False, tier=1)
+
+    def boom(*a):
+        raise sqlite3.IntegrityError("UNIQUE")
+    monkeypatch.setattr("sr_validator.intake.approve", boom)
+    at = _open(app, "screens/approvals.py")
+    next(b for b in at.button if b.key == f"approve_{pid}").click()
+    at.run()
+    assert not at.exception and any("이미 처리된 제안" in e.value for e in at.error)
+
+
+def test_phone_panel_hidden_when_identity_unverified(app):
+    conn = _conn()
+    mid = _mail(conn, from_addr="evil@other.example", display_name="Kim")
+    _proposal(conn, mid)
+    at = _open(app, "screens/approvals.py")
+    assert not any(c.key and c.key.startswith("phone_") for c in at.checkbox)
+    assert not any(PHONE_COPY in x.value for x in [*at.text, *at.warning, *at.markdown])
+    assert any("신원 미확인" in w.value for w in at.warning)

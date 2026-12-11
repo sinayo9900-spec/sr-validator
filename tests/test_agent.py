@@ -254,3 +254,18 @@ def test_prompt_scopes_values_and_workflow():
 def test_prompt_link_case_and_notfound_lines():
     t = _load_system_prompt()
     assert "link_case_id" in t and "do not repeat that booking number" in t
+
+
+def test_prompt_independent_of_db_mail_id(conn, tmp_path):
+    a, b = make(conn, tmp_path), make(conn, tmp_path)
+    b.mail.id = 99  # 같은 메일이 다른 DB에서 다른 id를 받아도 프롬프트(녹화 키)는 같다
+    _, s1 = go(a, [FINAL])
+    _, s2 = go(b, [FINAL])
+    assert s1.prompts[0] == s2.prompts[0] and "id=99" not in s2.prompts[0]
+
+
+def test_prompt_uses_thread_id_when_present(conn, tmp_path):
+    a = make(conn, tmp_path)
+    a.mail.thread_id = "t0007"
+    _, s = go(a, [FINAL])
+    assert "t0007" in s.prompts[0]

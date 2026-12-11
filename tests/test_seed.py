@@ -96,3 +96,45 @@ def test_seed_stores_bytes_for_all_cases(demo, tmp_path):
 def test_digest_ignores_line_endings():
     from demo_hash import text_digest
     assert text_digest("a\r\nb\r\n") == text_digest("a\nb\n")
+
+
+def test_seed_replays_heldout_cassette(demo, tmp_path, monkeypatch):
+    """eval 방식(새 DB에 상태 시드 → 처리)으로 녹화한 것을 seed가 미스 없이 재생한다."""
+    import json
+    from sr_validator import intake, store
+    from sr_validator.agent import AgentConfig
+    from sr_validator.extract.claude_cli import extract_with_claude
+    from sr_validator.identity import Contact, save_contacts
+    from sr_validator.recording import Recorder
+    from sr_validator.schema import Booking, save_bookings
+    import functools
+    from subprocess import CompletedProcess
+    monkeypatch.setattr("shutil.which", lambda n: "claude")
+    hd = tmp_path / "heldout"
+    hd.mkdir()
+    b = Booking("KB7000001", "V 1E", "ALPHA CO", "KRPUS", "VNSGN", {"20GP": 1}, "2026-12-14T16:00")
+    save_bookings([b], hd / "bookings.csv")
+    save_contacts([Contact("ALPHA CO", "Kim", "kim@alpha.com", "+82-2-0", "2026-01-01")], hd / "contacts.csv")
+    (hd / "state.json").write_text(json.dumps([{"booking_no": "KB7000001", "raw": {"booking_no": "KB7000001", "shipper": "ALPHA CO"}}]), encoding="utf-8")
+    m = {"thread_id": "t1", "from_addr": "kim@alpha.com", "display_name": "Kim", "reply_to": None, "to_addr": "d@x", "subject": "q",
+         "body": "hello", "received_at": "2026-12-10T09:00", "attachments": []}
+    (hd / "mails.jsonl").write_text(json.dumps(m) + "\n", encoding="utf-8")
+    final = json.dumps({"result": json.dumps({"final": {"category": "inquiry", "summary": "ok"}}), "total_cost_usd": 0, "is_error": False})
+    cass = tmp_path / "heldout.jsonl"
+    rec = Recorder(cass, "record", inner=lambda argv, input=None, **k: CompletedProcess(argv, 0, stdout=final, stderr=""))
+    ec = store.connect(tmp_path / "eval.db")
+    bk = {"KB7000001": b}
+    with ec:
+        store._add_contact(ec, Contact("ALPHA CO", "Kim", "kim@alpha.com", "+82-2-0", "2026-01-01"))
+        mid = store._add_mail(ec, m)
+    intake.process_mail(ec, mid, bk, rec, functools.partial(extract_with_claude, runner=rec), AgentConfig(),
+                        datetime(2026, 12, 11, tzinfo=UTC), base_dir=hd)
+    seed(tmp_path / "s.db", demo, NOW, hd, cassette=cass)
+    c = store.connect(tmp_path / "s.db")
+    assert [r["status"] for r in c.execute("SELECT status FROM agent_runs")] == ["done"]
+    assert store.find_case(c, "KB7000001") is not None
+    # 녹화가 없는 메일은 건너뛰고 "녹화 없음"으로 남긴다
+    (hd / "mails.jsonl").write_text(json.dumps({**m, "subject": "other", "thread_id": "t2"}) + "\n", encoding="utf-8")
+    seed(tmp_path / "s2.db", demo, NOW, hd, cassette=cass)
+    c = store.connect(tmp_path / "s2.db")
+    assert [tuple(r) for r in c.execute("SELECT status, summary FROM agent_runs")] == [("error", "녹화 없음")] and len(store.list_mails(c)) == 1
