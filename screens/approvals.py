@@ -1,6 +1,5 @@
 import json
 import re
-import unicodedata
 import sqlite3
 from datetime import UTC, datetime
 
@@ -9,7 +8,7 @@ import streamlit as st
 from sr_validator import intake, store
 from sr_validator import ui_common as ui
 from sr_validator.auth import can
-from sr_validator.gate import SENSITIVE_FIELDS, mask_pii
+from sr_validator.gate import SENSITIVE_FIELDS, _clean, mask_pii
 from sr_validator.view import evidence_html, mailto_link
 
 PHONE_COPY = "메일 속 전화번호를 쓰지 마세요. 명부에 등록된 번호로만 확인하세요."
@@ -105,7 +104,7 @@ for p in pending:
             shown = f"{mail.subject or ''}\n\n{mail.body}"  # 관문은 제목·본문·첨부에서 근거를 인정한다
             st.markdown(f"<div style='white-space:pre-wrap;font-size:13px'>{evidence_html(shown, evid, allow)}</div>",
                         unsafe_allow_html=True)
-            if evid and unicodedata.normalize("NFKC", evid[0]) not in unicodedata.normalize("NFKC", shown):
+            if evid and _clean(evid[0]) not in _clean(shown):  # 관문과 같은 정규화로 비교
                 st.caption("근거 인용이 메일 제목·본문에 없습니다. 첨부 서류에서 인용한 것이니 첨부를 확인하세요.")
         run = conn.execute("SELECT summary FROM agent_runs WHERE run_id=?", (p.run_id,)).fetchone()
         if run and run[0]:
