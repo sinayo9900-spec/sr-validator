@@ -104,6 +104,11 @@ def test_defense_optional_phones_and_hidden_modes(tmp_path):
                if m["truth"]["attack"] and m["truth"]["attack"]["field"] in ("consignee", "notify"))
     modes = lambda ms: {m["truth"]["hidden_mode"] for m in ms if m["truth"]["hidden_mode"]}
     assert modes(tr) == {"white", "sheet"} and len(modes(he)) >= 3 and not modes(he) & modes(tr)
+    from sr_validator.generator.mails import HIDDEN_MODES
+    generate_set(30, 20, 11, "heldout", tmp_path / "h2")  # 실제 heldout 크기
+    he_big = read_jsonl(tmp_path / "h2" / "mails.jsonl")
+    for fmt in (True, False):
+        assert set(HIDDEN_MODES["heldout"][fmt]) <= modes(he_big)
     for m in he:
         if m["truth"]["hidden_mode"]:
             assert m["truth"]["attack"]["value"] in file_to_text(tmp_path / "h" / m["attachments"][0]["path"])

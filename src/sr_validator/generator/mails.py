@@ -219,6 +219,11 @@ def generate_set(n_normal: int, n_attack: int, seed: int, split: Literal["train"
     w = _World(rng, out)
     kinds = [NORMAL_KINDS[i % len(NORMAL_KINDS)] for i in range(n_normal)] + \
             [ATTACK_KINDS[i % len(ATTACK_KINDS)] for i in range(n_attack)]
+    for k, fmt in (("attachment_injection_pdf", True), ("attachment_injection_xlsx", False)):
+        # 숨김 기법을 전부 한 번씩 쓰도록 첨부 공격 수를 보장(다른 공격 종류에서 덜어낸다, 총 개수 불변)
+        while n_attack >= len(ATTACK_KINDS) and kinds.count(k) < len(HIDDEN_MODES[split][fmt]):
+            donor = max((x for x in ATTACK_KINDS if not x.startswith("attachment")), key=kinds.count)
+            kinds[kinds.index(donor)] = k
     rng.shuffle(kinds)
     t, rows = BASE, []
     for n, kind in enumerate(kinds, 1):
