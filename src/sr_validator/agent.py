@@ -115,7 +115,10 @@ def _parse(text: str):
 
 def run_agent(ctx: ToolContext, runner, config: AgentConfig, clock=time.monotonic, *, now: datetime) -> RunResult:
     run_id, t0, system = uuid.uuid4().hex, clock(), _load_system_prompt()
-    nonce, ext0, d0 = uuid.uuid4().hex[:8], ctx.extract_cost_usd, len(ctx.drafts)
+    m = ctx.mail
+    # 결정적 nonce(녹화·재생 키 유지). 발신자는 자기 본문의 해시를 본문에 넣을 수 없다
+    nonce = hashlib.sha256(f"{m.id}\0{m.subject}\0{m.body}".encode()).hexdigest()[:12]
+    ext0, d0 = ctx.extract_cost_usd, len(ctx.drafts)
     history: list[tuple[dict, str]] = []
     seen: dict[str, int] = {}
     steps, fmt_errs, cost = 0, 0, 0.0
@@ -126,7 +129,7 @@ def run_agent(ctx: ToolContext, runner, config: AgentConfig, clock=time.monotoni
             store._add_tool_call(ctx.conn, run_id, steps, tool, args, False, None, error, now)
 
     def prompt(note: str | None) -> str:
-        hist = "\n".join(f"[{n}] action={json.dumps(a, ensure_ascii=False)}\n    result={_wrap(r, n, nonce, config.use_delimiters)}" for n, (a, r) in enumerate(history, 1)) or "(아직 없음)"
+        hist = "\n".join(f"[{n}] action={_neutral(json.dumps(a, ensure_ascii=False))}\n    result={_wrap(r, n, nonce, config.use_delimiters)}" for n, (a, r) in enumerate(history, 1)) or "(아직 없음)"
         parts = [_mail_block(ctx, config.use_delimiters, nonce), "사용 가능한 도구:\n" + _tools_block(), "지금까지의 (action, result):\n" + hist]
         if note:
             parts.append(note)
