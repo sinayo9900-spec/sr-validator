@@ -204,3 +204,52 @@ def test_mask_pii_more():
     assert mask_pii("tel (070) 000-0123 / 070.000.0123", set()) == "tel *** / ***"
     assert mask_pii("on 2026-12-11 12:00", set()) == "on 2026-12-11 12:00"
     assert mask_pii("+82 2 555 0101", {"+82-2-555-0101"}) == "+82 2 555 0101"
+
+
+# --- fix round 2 ---
+S2 = S | {"2026-12-18T10:00"}
+
+
+@pytest.mark.parametrize("body", [
+    "KB1111111 upload at kormar-docs.example/upload", "KB1111111 see evil-portal.example",
+    "KB1111111 070 000 0123", "KB1111111 마감은 12월 18일 11시입니다", "KB1111111 by Dec 19", "KB1111111 by 12월 19일",
+])
+def test_r2_blocked(body):
+    blocked(body, seen=S2)
+
+
+@pytest.mark.parametrize("body", [
+    "KB1111111 Co.,Ltd. B/L e.g. ok", "KB1111111 cut-off 2026-12-20T12:00, 12,000 KGS",
+    "마감은 12월 18일 10시입니다 KB1111111", "KB1111111 by Dec 18 10시",
+])
+def test_r2_allowed(body):
+    assert evaluate(reply(body), facts(seen=S2)).allowed, body
+
+
+def test_r2_phone_reason_only_for_phone_shape():
+    r = evaluate(reply("KB1111111 070 000 0123"), facts(seen=S2))
+    assert "명부에 없는 전화번호" in r.reasons
+    r = evaluate(reply("KB1111111 weighs 99999"), facts(seen=S2))
+    assert "명부에 없는 전화번호" not in r.reasons and not r.allowed
+
+
+def test_r2_domain_from_roster_and_seen():
+    f = facts(seen=S2 | {"https://docs.ok.example/x"})
+    f.identity.contact = type("C", (), {"email": "a@corp.example"})()
+    assert evaluate(reply("KB1111111 see corp.example/a and docs.ok.example"), f).allowed
+
+
+def test_r2_domestic_phone():
+    f = facts(seen=S2, phones={"+82-2-000-0110"})
+    assert evaluate(reply("KB1111111 call 02-000-0110"), f).allowed
+
+
+def test_r2_mask_acct_not_date():
+    assert mask_pii("acct 1234-56-78901234", set()) == "acct ***"
+    assert mask_pii("on 2026-12-11", set()) == "on 2026-12-11"
+
+
+def test_rollback_to_original_consignee_is_tier3():
+    prior = {**PRIOR, "consignee": "Y LTD."}
+    r = evaluate(case({**PRIOR, "consignee": "X LTD."}, prior, 5), facts())
+    assert (r.tier, r.needs_phone, r.allowed) == (3, True, True)

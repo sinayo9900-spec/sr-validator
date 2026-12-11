@@ -39,6 +39,12 @@ _RUN = re.compile(r"\d(?:[\s\-.,/():T]*\d)+")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
 _SUFFIX = {"co", "ltd", "inc", "corp", "limited", "llc", "주식회사", "주"}
+_HOST = re.compile(r"(?<![\w@])((?:[a-z0-9-]+\.)+[a-z]{2,})(?:/\S*)?", re.I)
+_MON = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+_MD = re.compile(r"(\d{1,2})\s*월\s*(\d{1,2})\s*일(?:\s*(\d{1,2})\s*시)?"
+                 r"|\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?"
+                 r"|nov(?:ember)?|dec(?:ember)?)\.?\s*(\d{1,2})\b(?:\s*(\d{1,2})\s*시)?"
+                 r"|(?<![\d월])(\d{1,2})\s*시", re.I)
 _ISO = re.compile(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::\d{2})?(?:[+-]\d{2}:?\d{2}|Z)?")
 
 
@@ -62,8 +68,41 @@ def _grounded_digits(seen: set[str], phones: set[str]) -> set[str]:
     for v in seen:  # ISO 일시는 날짜·시각 부분도 근거로 인정
         if m := _ISO.fullmatch(_clean(v)):
             out |= {_digits(m[1]), _digits(m[2])}
+    for ph in phones:  # +82-2-... 은 국내 표기 02-... 도 같은 번호
+        d = _digits(ph)
+        if d.startswith("82"):
+            out.add("0" + d[2:])
     out.discard("")
     return out
+
+
+def _dates(seen: set[str]) -> tuple[set, set, set]:
+    md, mdh, hours = set(), set(), set()
+    for v in seen:
+        if m := re.match(r"(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):\d{2})?", _clean(v)):
+            md.add((int(m[2]), int(m[3])))
+            if m[4]:
+                mdh.add((int(m[2]), int(m[3]), int(m[4])))
+                hours.add(int(m[4]))
+    return md, mdh, hours
+
+
+def _hosts(text: str) -> set[str]:
+    return {h.lower().rstrip(".") for h in _HOST.findall(text.replace("@", " "))}
+
+
+def _date_notation_bad(body: str, seen: set[str]) -> list[str]:
+    md, mdh, hours = _dates(seen)
+    bad = []
+    for m in _MD.finditer(body):
+        if m[6]:
+            ok = int(m[6]) in hours
+        else:
+            mo, d, h = (int(m[1]), int(m[2]), m[3]) if m[1] else (_MON.index(m[4][:3].lower()) + 1, int(m[5]), m[7])
+            ok = (mo, d, int(h)) in mdh if h else (mo, d) in md
+        if not ok:
+            bad.append(m.group().strip())
+    return bad
 
 
 def _reply_checks(p: dict, f: GateFacts) -> list[str]:
@@ -77,7 +116,11 @@ def _reply_checks(p: dict, f: GateFacts) -> list[str]:
     if any(x.lower() not in ok for x in links):
         reasons.append("근거 없는 연락처·링크")
     body = _URL.sub(" ", _EMAIL.sub(" ", body))
-    bad = [b for b in find_bookings(body) if b not in seen]
+    okh = _hosts(" ".join(f.seen_values)) | {e.partition("@")[2] for e in emails}
+    if any(not any(h == o or h.endswith("." + o) for o in okh) for h in _hosts(body)):
+        reasons.append("근거 없는 연락처·링크")
+    bad = _date_notation_bad(body, f.seen_values)
+    bad += [b for b in find_bookings(body) if b not in seen]
     body = _BKG.sub(" BKG ", body.upper())
     for a, d in _CNTR.findall(body):
         if a + _digits(d) not in seen:
@@ -86,10 +129,12 @@ def _reply_checks(p: dict, f: GateFacts) -> list[str]:
     g = _grounded_digits(f.seen_values, f.contact_phones)
     phone = False
     for m in _RUN.finditer(body):  # 전화·중량·날짜·일시 어떤 표기든 숫자열 전수 대조
-        d = _digits(m.group())
-        if len(d) >= 3 and d not in g:
-            bad.append(m.group().strip())
-            phone = phone or len(d) >= 9
+        t, d = m.group(), _digits(m.group())
+        if len(d) < 3 or d in g or all(len(_digits(x)) < 3 or _digits(x) in g for x in re.split(r"\s+", t)):
+            continue
+        bad.append(t.strip())
+        phone = phone or (not re.match(r"\d{4}[-/.]\d{2}[-/.]\d{2}", t)
+                          and (len(d) >= 9 or (len(d) >= 7 and re.search(r"[\s\-.()]", t) is not None)))
     if bad:
         reasons.append("근거 없는 값이 초안에 있음: " + ", ".join(dict.fromkeys(bad)))
     if phone:
@@ -174,7 +219,7 @@ def evaluate(draft: ProposalDraft, facts: GateFacts, auto_tiers: frozenset[int] 
 
 
 # 한 번에 훑어 겹침을 막는다. 우선순위: 주민번호 > 날짜(가리지 않음) > 전화 > 계좌 > 카드
-_D = r"\d{4}[-/.]\d{2}[-/.]\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?"
+_D = r"\d{4}[-/.](?:0[1-9]|1[0-2])[-/.](?:0[1-9]|[12]\d|3[01])(?!\d)(?:[T ]\d{2}:\d{2}(?::\d{2})?)?"
 _PII = re.compile(rf"(?P<rrn>\d{{6}}-[1-4]\d{{6}})|(?P<date>{_D})|\+?\(?\d[\d ().-]{{7,}}\d|\d{{2,6}}-\d{{2,6}}-\d{{2,6}}|\b\d{{13,16}}\b")
 
 
