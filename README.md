@@ -4,12 +4,10 @@
 
 ## 해결하는 문제
 
-선사 서류팀은 화주가 보낸 S/R(PDF·엑셀·메일)을 확인해 B/L을 만듭니다. S/R 오류는 B/L 정정으로 이어지고 정정은 비용입니다. 설계 문서(`docs/설계문서.md` §1)가 인용한 선사 요금 수치이며, 출처 확인 중입니다:
+선사 서류팀은 화주가 보낸 S/R(PDF·엑셀·메일)을 확인해 B/L을 만듭니다. S/R 오류는 B/L 정정으로 이어지고 정정은 비용입니다. 선사가 공개한 한국 요금표 기준(2026-12-11 확인):
 
-<!-- TODO: 출처 URL·확인 날짜 필요(공개 전) -->
-
-- Hapag-Lloyd: 세관 신고 후 정정 건당 6만 원
-- Maersk: 수작업 S/I 처리 건당 4만 원
+- Hapag-Lloyd: B/L Amendment Fee(MAF) 정정 1건당 KRW 60,000 — [Local Charges Update Overview Q1 2024, 16쪽](https://www.hapag-lloyd.com/content/dam/website/downloads/press_and_media/publications/Hapag-Lloyd_Local_Charges_Update_Overview_Q12024.pdf)
+- Maersk: Transport Document Amendment Fee(AME, 서류 정정비) KRW 55,000 — [머스크 수출 Surcharge Tariff(2025-07-01 기준)](https://www.maersk.com/~/media_sc9/maersk/local-information/files/asia-pacific/korea/overview-useful-links/surcharge-tariff-2024.pdf)
 
 서류에서 글자를 뽑아 주는 도구는 이미 있습니다. 이 프로젝트는 **뽑은 뒤의 검증**에 집중합니다. 발행 전에 틀린 곳을 이유와 함께 보여 줍니다.
 
