@@ -1,3 +1,5 @@
+import html
+import re
 import time
 from datetime import UTC, datetime
 
@@ -10,8 +12,8 @@ from sr_validator.auth import can
 from sr_validator.extract.claude_cli import ExtractionError
 from sr_validator.schema import get_path
 from sr_validator.store import get_case, list_history, list_users, list_versions
-from sr_validator.view import (build_rows, highlight, mailto_link, marks_for, row_issues,
-                               sort_rows)
+from sr_validator.view import (build_rows, fmt_cutoff, highlight, mailto_link, marks_for,
+                               row_issues, sort_rows)
 
 user, conn = ui.require_login(), ui.get_conn()
 bookings, now = ui.load_bookings_default(), datetime.now(UTC)
@@ -43,8 +45,9 @@ def attempt(fn, *a, **k):
 st.page_link("screens/worklist.py", label="← 작업 목록")
 versions = list_versions(conn, case.id)
 state = wf.review_state(conn, case.id, bookings)
-top = st.columns([3, 2, 2, 2, 2, 2])
-top[0].text(f"{case.booking_no} · {case.vessel_voyage} · {case.pol}→{case.pod}")
+top = st.columns([4, 2, 2, 2, 3, 2])
+top[0].subheader(ui.md_escape(case.booking_no))  # md_escape: 서류 값이 마크다운으로 렌더되지 않게
+top[0].text(f"{case.vessel_voyage} · {case.pol}→{case.pod}")
 top[0].text(f"화주 {case.shipper}")
 top[1].text(f"상태 {case.status}")
 editors = [u.username for u in list_users(conn) if can(u.role, "edit")]
@@ -60,8 +63,8 @@ else:
 vno = top[3].selectbox("버전", [v.version_no for v in versions], format_func=lambda n: f"v{n}",
                        key=f"ver_{case.id}")
 color = ui.COLORS[wf.urgency(case, now)]
-top[4].markdown(f"<span style='color:{color};font-weight:600'>마감 {ui.remaining(case, now)}</span>",
-                unsafe_allow_html=True)
+top[4].markdown(f"<span style='color:{color};font-weight:600'>마감 {ui.remaining(case, now)}</span>"
+                f"<br>{html.escape(fmt_cutoff(case.si_cutoff))}", unsafe_allow_html=True)
 n_hist = len(list_history(conn, case.id))
 top[5].page_link("screens/history.py", label=f"수정 이력 ({n_hist})")
 
@@ -81,17 +84,22 @@ t[2].metric("정상", count("ok") + count("fixed") + count("acked"))
 t[3].caption(f"추출: {v.extractor} · {v.seconds:.1f}초 · "
              f"{'-' if v.cost_usd is None else f'${v.cost_usd:.4f}'}")
 
-editable = current and can(user.role, "edit")
-ackable = current and can(user.role, "ack")
+done = case.status == "완료"
+editable = current and not done and can(user.role, "edit")
+ackable = current and not done and can(user.role, "ack")
+contactable = not done and can(user.role, "contact")
 left, right = st.columns([1, 1.4])
 with left:
     st.caption("원본 텍스트")
     body = highlight(v.text, marks_for(state, rows)).replace("\n", "<br>")  # highlight가 이스케이프함
-    st.markdown(f"<div style='font-family:monospace;font-size:12px;white-space:pre-wrap;"
-                f"border:1px solid #ccc;padding:8px'>{body}</div>", unsafe_allow_html=True)
+    with st.container(height=700, border=True):  # 오른쪽이 길어도 원문은 자기 스크롤로 나란히 본다
+        st.markdown(f"<div style='font-family:monospace;font-size:12px;white-space:pre-wrap'>{body}</div>",
+                    unsafe_allow_html=True)
 
 ICON = {"error": "✗", "warning": "⚠", "fixed": "✎", "acked": "✓확인", "ok": "✓"}
 with right:
+    if editable:
+        st.caption("부킹번호가 다르면 새 버전으로 등록하세요")
     mode = st.radio("정렬", ["problems_first", "document"], horizontal=True, key="sort",
                     format_func=lambda m: "문제 먼저" if m == "problems_first" else "서류 순서")
     W = [2, 3, 1, 4, 2]
@@ -101,7 +109,7 @@ with right:
         c[1].text(r.value)
         c[2].text(ICON[r.status])
         c[3].text(r.reason)
-        if editable and c[4].button("✏️", key=f"edit_{r.field}"):
+        if editable and r.field != "booking_no" and c[4].button("✏️", key=f"edit_{r.field}"):
             st.session_state["act"] = ("edit", case.id, r.field)
         if ackable and r.status == "warning" and c[4].button("확인함…", key=f"ack_{r.field}"):
             st.session_state["act"] = ("ack", case.id, r.field)
@@ -154,9 +162,9 @@ def use_template() -> None:
 def use_claude() -> None:
     t0 = time.time()
     try:
-        st.session_state[BODY] = outputs.email_draft_claude(state.sr, list(state.unresolved))
+        st.session_state[BODY] = wf.draft_email_with_claude(user, state.sr, list(state.unresolved))
         st.session_state["mail_note"] = ("success", f"AI가 다시 썼습니다 ({time.time() - t0:.1f}초)")
-    except ExtractionError as e:
+    except (ExtractionError, PermissionError) as e:
         st.session_state["mail_note"] = ("warning", f"AI 초안을 만들지 못해 템플릿 초안을 유지합니다: {e}")
 
 
@@ -167,10 +175,10 @@ if BODY in st.session_state:
     if note := st.session_state.pop("mail_note", None):
         getattr(st, note[0])(note[1])
     b = st.columns(4)
-    if can(user.role, "contact"):
+    if contactable:
         b[0].button("AI로 다시 쓰기", on_click=use_claude)
     b[1].link_button("메일 앱으로 열기", mailto_link(to, f"[{case.booking_no}] S/R 확인 요청", st.session_state[BODY]))
-    if can(user.role, "contact"):
+    if contactable:
         st.write("보냈나요?")
         if st.button("예"):
             if attempt(wf.record_contact, conn, case.id, f"메일 발송: {to or '(받는 사람 미입력)'}", user):
@@ -179,7 +187,7 @@ if BODY in st.session_state:
 with st.expander("B/L 초안 미리보기·다운로드"):
     bl = outputs.bl_draft(state.sr)
     st.code(bl, language=None)
-    st.download_button("B/L 초안 다운로드", bl, file_name=f"{case.booking_no}_BL_draft.txt")
+    st.download_button("B/L 초안 다운로드", bl, file_name=re.sub(r"[^A-Za-z0-9_-]", "_", case.booking_no) + "_BL_draft.txt")
 
 if current and case.status != "완료" and can(user.role, "complete"):
     st.divider()

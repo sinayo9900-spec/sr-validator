@@ -7,6 +7,7 @@ from sr_validator import ui_common as ui
 from sr_validator import workflow as wf
 from sr_validator.auth import can
 from sr_validator.store import STATUSES, latest_version, list_cases, list_users
+from sr_validator.view import fmt_cutoff
 
 user, conn = ui.require_login(), ui.get_conn()
 bookings, now = ui.load_bookings_default(), datetime.now(UTC)
@@ -50,6 +51,7 @@ if can(user.role, "register"):
     register()
 
 rows = []
+# shortcut: recomputes review_state for every case each run; fine for one user and tens of cases, cache by (case_id, history count) if it grows
 for c in list_cases(conn):
     st_ = wf.review_state(conn, c.id, bookings)
     rows.append((c, st_.version, sum(i.severity == "error" for i in st_.unresolved),
@@ -78,6 +80,15 @@ heads = ["마감", "부킹", "선명/항차", "화주", "구간", "형식", "검
 editors = [u.username for u in list_users(conn) if can(u.role, "edit") and u.username != user.username]
 
 
+def attempt_assign(cid: int, to: str) -> bool:
+    try:
+        wf.assign(conn, cid, to, user)
+        return True
+    except (ValueError, PermissionError) as e:
+        st.error(ui.md_escape(e))
+        return False
+
+
 def table(items) -> None:
     for col, h in zip(st.columns(W), heads):
         col.caption(h)
@@ -87,7 +98,7 @@ def table(items) -> None:
         color = ui.COLORS[wf.urgency(c, now)]
         check = f"✗{ne} ⚠{nw}" if ne or nw else "✓"
         cells = [f"<span style='color:{color};font-weight:600'>{html.escape(ui.remaining(c, now))}</span><br>"
-                 f"{html.escape(c.si_cutoff)}"]  # 마감 칸만 직접 만든 마크업(내용은 escape함)
+                 f"{html.escape(fmt_cutoff(c.si_cutoff))}"]  # 마감 칸만 직접 만든 마크업(내용은 escape함)
         cells += [html.escape(" ".join(str(x).split())) for x in (c.booking_no, c.vessel_voyage, c.shipper,
                   f"{c.pol}→{c.pod}", v.fmt, check, c.status, c.assignee or "-", f"v{v.version_no}")]
         for col, t in zip(cols, cells):
@@ -98,14 +109,14 @@ def table(items) -> None:
             continue
         if c.assignee is None:
             if cols[11].button("가져가기", key=f"take_{c.id}"):
-                wf.assign(conn, c.id, user.username, user)
-                st.rerun()
-        elif c.assignee == user.username:
+                if attempt_assign(c.id, user.username):
+                    st.rerun()
+        elif c.assignee == user.username and editors:  # 받을 사람이 없으면 넘기기를 숨긴다
             with cols[11].popover("넘기기 ▾"):
                 to = st.selectbox("받을 사람", editors, key=f"to_{c.id}")
                 if st.button("넘기기", key=f"give_{c.id}"):
-                    wf.assign(conn, c.id, to, user)
-                    st.rerun()
+                    if attempt_assign(c.id, to):
+                        st.rerun()
 
 
 if group:
@@ -114,7 +125,7 @@ if group:
         by.setdefault(r[0].vessel_voyage, []).append(r)
     for vv, items in by.items():
         first = min(items, key=lambda r: left(r[0]))[0]
-        st.subheader(f"{ui.md_escape(vv)}  · 마감 {ui.md_escape(first.si_cutoff)}")
+        st.subheader(f"{ui.md_escape(vv)}  · 마감 {ui.md_escape(fmt_cutoff(first.si_cutoff))}")
         table(items)
 else:
     table(rows)

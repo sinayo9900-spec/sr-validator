@@ -9,7 +9,9 @@ from sr_validator import workflow as wf
 from sr_validator.outputs import bl_draft
 from sr_validator.schema import load_bookings
 from sr_validator.store import connect, find_user, list_cases
-from sr_validator.view import Row, build_rows, highlight, mailto_link, sort_rows
+from sr_validator.schema import Container
+from sr_validator.view import (Row, build_rows, fmt, fmt_container, fmt_cutoff, highlight, mailto_link,
+                               sort_rows)
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 from seed_demo import seed  # noqa: E402
@@ -82,3 +84,16 @@ def test_md_escape():
     from sr_validator.ui_common import md_escape
     assert "![" not in md_escape("![x](http://e/x.png)") and "\\[" in md_escape("![x](http://e/x.png)")
     assert md_escape("**a**") == "\\*\\*a\\*\\*"
+
+
+def test_fmt_values():
+    assert fmt(36289.0) == "36,289" and fmt(38.4) == "38.4" and fmt(350) == "350"
+    assert fmt(True) == "예" and fmt(False) == "아니오"
+    assert fmt(None) == "—" and fmt("") == "—" and fmt("030617") == "030617"
+
+
+def test_fmt_container_and_cutoff():
+    c = Container("VRTU0951190", "40HC", "SL9245038", 227, 7289.0, 11069.0)
+    assert fmt_container(c) == "VRTU0951190 · 40HC · SL9245038 · 227 PKG · 7,289 kg · VGM 11,069 kg"
+    assert fmt_container(Container("A", "20GP", None, None, None, None)) == "A · 20GP"
+    assert fmt_cutoff("2026-12-14T16:00") == "2026-12-14 16:00"

@@ -263,3 +263,39 @@ def test_extractor_name(conn, tmp_path, users, clean_sr):
                                    conn=conn).extractor == "ext"
     assert wf.prepare_registration(f, users["damdang"], extractor=ext, conn=conn,
                                    extractor_name="x").extractor == "x"
+
+
+def _completed(conn, users, bookings, hs_case):
+    cid, _ = hs_case
+    wf.complete(conn, cid, users["damdang"], bookings, "t")
+    return cid
+
+
+@pytest.mark.parametrize("act", ["edit", "ack", "contact"])
+def test_completed_case_is_locked(conn, users, bookings, hs_case, act):
+    cid = _completed(conn, users, bookings, hs_case)
+    n = len(list_history(conn, cid))
+    u = users["damdang"]
+    call = {"edit": lambda: wf.edit_value(conn, cid, "hs_code", "030617", "r", "ai_misread", u, bookings=bookings),
+            "ack": lambda: wf.acknowledge(conn, cid, "X", "hs_code", "r", u, bookings=bookings),
+            "contact": lambda: wf.record_contact(conn, cid, "메일", u)}[act]
+    with pytest.raises(ValueError, match="완료된 건입니다"):
+        call()
+    assert len(list_history(conn, cid)) == n and get_case(conn, cid).status == "완료"
+
+
+def test_booking_no_not_editable(conn, users, bookings, hs_case):
+    cid, _ = hs_case
+    n = len(list_history(conn, cid))
+    with pytest.raises(ValueError):
+        wf.edit_value(conn, cid, "booking_no", "KB9999", "r", "doc_error", users["damdang"], bookings=bookings)
+    assert len(list_history(conn, cid)) == n
+
+
+def test_draft_email_requires_contact_permission(conn, users, bookings, hs_case):
+    cid, _ = hs_case
+    st = wf.review_state(conn, cid, bookings)
+    calls = []
+    with pytest.raises(PermissionError):
+        wf.draft_email_with_claude(users["viewer"], st.sr, st.unresolved, runner=lambda *a, **k: calls.append(1))
+    assert not calls

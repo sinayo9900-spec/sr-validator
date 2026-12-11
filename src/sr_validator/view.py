@@ -29,8 +29,25 @@ class Row:
     confidence: float | None = None  # 1단계에서는 항상 None
 
 
-def _s(v) -> str:
-    return "" if v is None else str(v)
+def fmt(v) -> str:
+    """화면 표시용(저장·검증 값은 그대로): 없음 —, 불리언 예/아니오, 숫자는 천 단위 구분·불필요한 .0 제거."""
+    if v is None or v == "":
+        return "—"
+    if isinstance(v, bool):
+        return "예" if v else "아니오"
+    if isinstance(v, (int, float)):
+        return f"{v:,.2f}".rstrip("0").rstrip(".")
+    return str(v)
+
+
+def fmt_container(c) -> str:
+    parts = [(c.no, "{}"), (c.type, "{}"), (c.seal_no, "{}"), (c.packages, "{} PKG"),
+             (c.gross_weight_kg, "{} kg"), (c.vgm_kg, "VGM {} kg")]
+    return " · ".join(t.format(fmt(x)) for x, t in parts if x is not None) or "—"
+
+
+def fmt_cutoff(s: str) -> str:
+    return s.replace("T", " ")
 
 
 def _under(path: str, field: str) -> bool:
@@ -43,12 +60,11 @@ def row_issues(state: ReviewState, field: str) -> list:
 
 def build_rows(state: ReviewState, names: dict[str, str] | None = None) -> list[Row]:
     names, sr = names or {}, state.sr
-    scalar = {f: (f, LABELS[f], _s(getattr(sr, f))) for f in LABELS}
+    scalar = {f: (f, LABELS[f], fmt(getattr(sr, f))) for f in LABELS}
     head = [scalar[f] for f in ("booking_no", "vessel_voyage", "shipper", "consignee", "notify",
                                 "pol", "pod", "place_of_delivery")]
     cont = [(f"containers[{n}]", f"Container {n + 1}",
-             " / ".join(_s(x) for x in (c.no, c.type, c.seal_no, c.packages, c.gross_weight_kg, c.vgm_kg)
-                        if x is not None)) for n, c in enumerate(sr.containers)]
+             fmt_container(c)) for n, c in enumerate(sr.containers)]
     if any(i.field == "containers" for i in state.issues):  # 컨테이너 수량 등 목록 전체 문제
         cont.insert(0, ("containers", "Containers", f"{len(sr.containers)}개"))
     tail = [v for k, v in scalar.items() if v not in head]  # 서류 순서: 헤더 → 컨테이너 → 화물
@@ -97,7 +113,7 @@ def marks_for(state: ReviewState, rows: list[Row]) -> dict[str, str]:
     out = {}
     for r in rows:
         if r.status in ("error", "warning"):
-            out[r.value.split(" / ")[0] if r.field.startswith("containers") else r.value] = r.status
+            out[r.value.split(" · ")[0] if r.field.startswith("containers") else r.value] = r.status
         elif r.status == "fixed":
             for k, h in state.edits.items():
                 if _under(k, r.field) and h.old_value:

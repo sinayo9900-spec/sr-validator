@@ -1,3 +1,4 @@
+import re
 import os
 from datetime import UTC, datetime
 
@@ -141,3 +142,23 @@ def test_edit_panel_not_shared_between_cases(app):
     at.session_state["case_id"] = other
     at.run()
     assert not any(b.label == "저장 후 재검사" for b in at.button)
+
+
+def test_completed_case_shows_no_write_controls(app):
+    conn = _db()
+    cid = next(c.id for c in list_cases(conn) if c.status == "완료")
+    at = _open(login(app()), cid)
+    next(b for b in at.button if b.label == "확인 메일 초안").click()
+    at.run()
+    assert not at.exception
+    assert not [b for b in at.button if b.label in ("확인함…", "예", "AI로 다시 쓰기")
+                or (b.key or "").startswith("edit_")]
+
+
+def test_booking_no_has_no_edit_button_and_cutoff_has_no_T(app):
+    cid = _case_with_hs_error()
+    at = _open(login(app()), cid)
+    keys = [b.key for b in at.button]
+    assert "edit_hs_code" in keys and "edit_booking_no" not in keys
+    assert any("부킹번호가 다르면 새 버전으로 등록하세요" in c.value for c in at.caption)
+    assert not any(re.search(r"\d{4}-\d\d-\d\dT\d\d:\d\d", m.value) for m in at.markdown)

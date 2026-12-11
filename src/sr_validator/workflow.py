@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
 
+from sr_validator import outputs
 from sr_validator.auth import can
 from sr_validator.extract.claude_cli import ExtractionResult, extract_with_claude
 from sr_validator.extract.text import file_to_text
@@ -55,6 +56,11 @@ def _log(conn, user, case_id, version_no, kind, field=None, old=None, new=None,
     # 호출한 쪽의 `with conn:` 안에서 실행된다(store 쓰기 함수는 트랜잭션을 열지 않음)
     _append_history(conn, HistoryEntry(0, "", user.username, case_id, version_no, kind, field,
                                       old, new, reason, reason_type))
+
+
+def _not_completed(conn, case_id) -> None:
+    if get_case(conn, case_id).status == "완료":
+        raise ValueError("완료된 건입니다. 새 버전을 등록하면 다시 검토할 수 있습니다")
 
 
 def _need_aware(now: datetime) -> None:
@@ -128,6 +134,9 @@ def review_state(conn, case_id: int, bookings: dict[str, Booking]) -> ReviewStat
 def edit_value(conn, case_id, field: str, new_value: str, reason: str,
                reason_type: Literal["ai_misread", "doc_error"], user, *, bookings) -> ReviewState:
     _require(user, "edit")
+    _not_completed(conn, case_id)
+    if field == "booking_no":  # 건의 식별자: 다르면 새 버전/새 건으로 등록
+        raise ValueError("부킹번호는 수정할 수 없습니다")
     if reason_type not in REASON_TYPES:
         raise ValueError(f"알 수 없는 사유 유형: {reason_type}")
     st = review_state(conn, case_id, bookings)
@@ -150,6 +159,7 @@ def edit_value(conn, case_id, field: str, new_value: str, reason: str,
 
 def acknowledge(conn, case_id, code: str, field: str, reason: str, user, *, bookings) -> ReviewState:
     _require(user, "ack")
+    _not_completed(conn, case_id)
     st = review_state(conn, case_id, bookings)
     if not any(i.code == code and i.field == field and i.severity == "warning" for i in st.issues):
         raise ValueError("확인할 수 있는 경고가 아닙니다")
@@ -186,7 +196,7 @@ def assign(conn, case_id, assignee: str | None, user) -> None:
 
 def record_contact(conn, case_id, summary: str, user) -> None:
     _require(user, "contact")
-    get_case(conn, case_id)
+    _not_completed(conn, case_id)
     with conn:
         _log(conn, user, case_id, None, "contact", new=summary)
         _set_status(conn, case_id, "화주 확인 중")
@@ -205,3 +215,9 @@ def urgency(case: Case, now: datetime) -> Literal["red", "orange", "normal", "pa
     if left < timedelta(0):
         return "past"
     return "red" if left <= timedelta(hours=2) else "orange" if left <= timedelta(hours=6) else "normal"
+
+
+def draft_email_with_claude(user, sr: ShippingRequest, issues: list[Issue], *, runner=None) -> str:
+    """유료 Claude 호출이라 연락 기록과 같은 권한을 요구한다."""
+    _require(user, "contact")
+    return outputs.email_draft_claude(sr, issues, **({"runner": runner} if runner else {}))

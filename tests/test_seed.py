@@ -1,3 +1,4 @@
+import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -50,3 +51,32 @@ def test_seed_distribution_and_ack(demo, tmp_path):
     assert [x.case_id for x in acks] == [cases[2].id]
     bk = load_bookings(demo / "bookings.csv")
     assert not [i for i in review_state(conn, cases[2].id, bk).unresolved if i.code == "VGM_MISMATCH"]
+
+
+def _rewrite(demo, fn):
+    p = demo / "extractions.jsonl"
+    p.write_text("".join(json.dumps(fn(json.loads(x))) + "\n" for x in p.read_text(encoding="utf-8").splitlines()),
+                 encoding="utf-8")
+
+
+def test_seed_rejects_stale_or_missing_hash(demo, tmp_path):
+    (demo / "0003.txt").write_text("changed", encoding="utf-8")
+    with pytest.raises(SystemExit, match="extract_demo"):
+        seed(tmp_path / "a.db", demo, NOW)
+    _rewrite(demo, lambda e: {k: v for k, v in e.items() if k != "text_sha256"})
+    with pytest.raises(SystemExit, match="extract_demo"):
+        seed(tmp_path / "b.db", demo, NOW)
+
+
+def test_extract_demo_reextracts_only_changed(demo, monkeypatch, capsys):
+    import extract_demo
+    from sr_validator.extract.claude_cli import ExtractionResult
+    monkeypatch.setattr(extract_demo, "DEMO", demo)
+    calls = []
+    monkeypatch.setattr(extract_demo, "extract_with_claude",
+                        lambda text: calls.append(text) or ExtractionResult({"booking_no": "X"}, 0.0, 0.1))
+    assert extract_demo.main() == 0 and calls == []  # 해시가 모두 맞으면 호출 없음
+    (demo / "0002.txt").write_text("changed", encoding="utf-8")
+    assert extract_demo.main() == 0 and calls == ["changed"]
+    last = [json.loads(x) for x in (demo / "extractions.jsonl").read_text(encoding="utf-8").splitlines()][-1]
+    assert last["id"] == "0002" and last["text_sha256"]

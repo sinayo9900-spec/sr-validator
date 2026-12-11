@@ -111,3 +111,24 @@ def test_blank_line_in_shipper_cannot_break_html(app):
     assert not at.exception
     cells = [md.value for md in at.markdown if md.value.startswith("<div")]
     assert all("\n" not in c for c in cells)
+
+
+def test_take_case_failure_is_shown_not_raised(app, monkeypatch):
+    from sr_validator import workflow
+    def boom(*a, **k):
+        raise PermissionError("배정 권한이 없습니다")
+    at = login(app())
+    monkeypatch.setattr(workflow, "assign", boom)
+    next(b for b in at.button if b.label == "가져가기").click()
+    at.run()
+    assert not at.exception and any("배정 권한" in e.value for e in at.error)
+
+
+def test_no_handover_without_other_editor(app, monkeypatch):
+    from sr_validator import auth
+    at = login(app())
+    assert any((s.key or "").startswith("to_") for s in at.selectbox)  # 기준선: 다른 담당자가 있으면 보임
+    orig = auth.can
+    monkeypatch.setattr(auth, "can", lambda role, action: action != "edit" and orig(role, action))
+    at.run()
+    assert not at.exception and not any((s.key or "").startswith("to_") for s in at.selectbox)
