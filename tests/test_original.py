@@ -172,10 +172,27 @@ def test_exact_target_is_case_sensitive_xlsx():
     sh = [Sheet("s", [["Container No", ""], ["Dangerous Goods", "NO"]])]
     cells, missing = xlsx_hits(sh, [Target("dg", "dg", "error", ("NO",), True)])
     assert (cells[0].row, cells[0].col) == (1, 1) and not missing
-    assert xlsx_hits(sh[:1] and [Sheet("s", [["Container No"]])], [Target("dg", "dg", "error", ("NO",), True)])[1] == ["dg"]
+    assert xlsx_hits([Sheet("s", [["Container No"]])], [Target("dg", "dg", "error", ("NO",), True)])[1] == ["dg"]
 
 
 def test_exact_highlight_skips_no_dot():
     from sr_validator.view import highlight
     h = highlight("Booking No. 1 / DG NO", {"NO": "error"}, frozenset({"NO"}))
     assert h.count("<mark") == 1 and h.index("<mark") > h.index("DG")
+
+
+def test_exact_skips_uppercase_labels():
+    from sr_validator.original import Sheet
+    from sr_validator.view import highlight
+    t = [Target("dg", "dg", "error", ("NO",), True)]
+    cells, _ = xlsx_hits([Sheet("s", [["CONTAINER NO.", "X"], ["DG", "NO"]])], t)
+    assert (cells[0].row, cells[0].col) == (1, 1)
+    h = highlight("B/L NO. KB1 / DG: NO", {"NO": "error"}, frozenset({"NO"}))
+    assert h.count("<mark") == 1 and h.index("<mark") > h.index("DG")
+    b = io.BytesIO()
+    c = canvas.Canvas(b, pagesize=A4)
+    c.drawString(100, 700, "B/L NO.")
+    c.drawString(100, 600, "DG NO")
+    c.save()
+    boxes, _ = pdf_boxes(b.getvalue(), t)
+    assert boxes[0].y0 > 0.2

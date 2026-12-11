@@ -84,6 +84,8 @@ def _find(pages, cand: str, t: Target) -> Box | None:
         try:
             while r := s.get_next():
                 a, n = r
+                if t.exact and tp.get_text_range(a + n, 1) in (".", ":", "#"):
+                    continue  # 라벨(NO. / NO:)이지 값이 아님
                 cl, cb, cr, ct = page.get_cropbox()
                 pts = [((x - cl) / (cr - cl), (ct - y) / (ct - cb)) for x, y in _corners(tp, a, a + n - 1)]
                 rot = page.get_rotation() % 360  # 시계 방향, 렌더된 이미지 기준

@@ -100,7 +100,7 @@ def sort_rows(rows: list[Row], mode: Literal["problems_first", "document"]) -> l
 def word_re(k: str, exact: bool = False) -> str:
     """값이 글자·숫자로 시작/끝나면 단어 경계에서만 맞춘다(짧은 값이 다른 낱말 속에 걸리지 않게). exact면 대소문자 구분."""
     p = (r"\b" if k[0].isalnum() else "") + re.escape(k) + (r"\b" if k[-1].isalnum() else "")
-    return f"(?-i:{p})" if exact else p
+    return f"(?-i:{p}(?![.:#]))" if exact else p  # exact: "CONTAINER NO." 같은 라벨 제외
 
 
 def highlight(text: str, marks: dict[str, Literal["error", "warning", "fixed"]],
