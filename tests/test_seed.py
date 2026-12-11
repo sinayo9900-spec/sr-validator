@@ -18,29 +18,6 @@ from seed_demo import seed  # noqa: E402
 NOW = datetime(2026, 12, 10, 3, 0, tzinfo=UTC)
 
 
-@pytest.fixture
-def demo(tmp_path):
-    d = tmp_path / "demo"
-    d.mkdir()
-    bks, truth, ext = [], [], []
-    for i in range(6):
-        sr, b = make_case(Random(i))
-        if i in (2, 5):  # 문서 자체의 VGM 불일치(경고): 정답과 추출 모두 같다
-            sr.containers[0].vgm_kg += 5000
-        cid = f"{i + 1:04d}"
-        (d / f"{cid}.txt").write_text(f"S/R {sr.booking_no}", encoding="utf-8")
-        bks.append(b)
-        truth.append({"id": cid, "file": f"{cid}.txt", "injected": [], "sr": sr.to_dict()})
-        raw = sr.to_dict()
-        if i == 1:
-            raw["hs_code"] = "999999"  # 실제 AI 오독을 흉내 낸 가짜 추출(테스트 전용)
-        ext.append({"id": cid, "raw": raw, "cost_usd": 0.04, "seconds": 5.0})
-    save_bookings(bks, d / "bookings.csv")
-    (d / "truth.jsonl").write_text("".join(json.dumps(t) + "\n" for t in truth), encoding="utf-8")
-    (d / "extractions.jsonl").write_text("".join(json.dumps(e) + "\n" for e in ext), encoding="utf-8")
-    return d
-
-
 def test_seed_requires_real_extractions(demo, tmp_path):
     (demo / "extractions.jsonl").unlink()
     with pytest.raises(SystemExit):

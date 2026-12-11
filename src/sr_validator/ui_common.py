@@ -1,14 +1,19 @@
 """Streamlit 화면 공통: 연결·로그인 상태·푸터. 쓰기는 모두 workflow를 거친다."""
 import os
 import sqlite3
+import tempfile
 from pathlib import Path
 
 import streamlit as st
 
 from sr_validator.schema import Booking, load_bookings
-from sr_validator.store import User, connect
+from sr_validator import workflow as wf
+from sr_validator.extract.claude_cli import ExtractionError, extract_with_claude
+from sr_validator.extract.text import ScannedPdfError, UnsupportedFileError
+from sr_validator.store import User, connect, find_user
 
 ROOT = Path(__file__).resolve().parents[2]
+REVIEW_PAGE = "screens/review.py"  # Task 12가 무조건 등록하면 존재 확인(guard)을 지운다
 FOOTER = "개인 포트폴리오 프로젝트이며 고려해운(KMTC)과 무관합니다. 모든 데이터는 합성 데이터입니다."
 
 
@@ -33,10 +38,7 @@ def get_conn() -> sqlite3.Connection:
 def current_user() -> User | None:
     """세션에는 아이디만 두고 역할은 매번 DB에서 읽는다(세션 값으로 권한을 위조할 수 없게)."""
     name = st.session_state.get("username")
-    row = get_conn().execute("SELECT username, role, display_name FROM users WHERE username=?",
-                             (name,)).fetchone() if name else None
-    return User(**dict(row)) if row else None
-
+    return find_user(get_conn(), name) if name else None
 
 def require_login() -> User:
     user = current_user()
@@ -54,3 +56,29 @@ def footer() -> None:
 
 def load_bookings_default() -> dict[str, Booking]:
     return load_bookings(ROOT / "data" / "demo" / "bookings.csv")
+
+
+def register_upload(conn, user, filename: str, data: bytes, extractor=extract_with_claude) -> wf.Pending:
+    """업로드 바이트를 임시 파일로 저장해 prepare_registration을 부른다. 실패는 한국어 메시지의 ValueError."""
+    d = Path(tempfile.mkdtemp())
+    tmp = d / Path(filename).name  # 원래 확장자를 유지하고 경로 성분은 버린다
+    try:
+        tmp.write_bytes(data)
+        return wf.prepare_registration(tmp, user, extractor, conn=conn)
+    except UnsupportedFileError as e:
+        raise ValueError(str(e) or "지원하지 않는 형식입니다.") from e
+    except ScannedPdfError as e:
+        raise ValueError("스캔 PDF는 아직 지원하지 않습니다.") from e
+    except ExtractionError as e:
+        raise ValueError(f"추출에 실패했습니다: {e}") from e
+    except (ValueError, PermissionError):
+        raise
+    except Exception as e:  # 손상된 xlsx 등: 화면에 traceback을 보이지 않는다
+        raise ValueError(f"파일을 읽을 수 없습니다: {e}") from e
+    finally:
+        tmp.unlink(missing_ok=True)
+        d.rmdir()
+
+
+def review_page_exists() -> bool:
+    return (ROOT / REVIEW_PAGE).exists()

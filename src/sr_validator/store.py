@@ -119,6 +119,15 @@ def add_user(conn, username, password, role, display_name) -> None:
                      (username, hash_password(password), role, display_name))
 
 
+def find_user(conn, username) -> User | None:
+    row = conn.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
+    return _build(User, row) if row else None
+
+
+def list_users(conn) -> list[User]:
+    return [_build(User, r) for r in conn.execute("SELECT * FROM users ORDER BY username")]
+
+
 def get_user(conn, username, password) -> User | None:
     row = conn.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
     ok = verify_password(password, row["pw_hash"] if row else _DUMMY_HASH)

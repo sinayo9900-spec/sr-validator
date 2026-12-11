@@ -1,16 +1,12 @@
 import html
-import tempfile
 from datetime import UTC, datetime
-from pathlib import Path
 
 import streamlit as st
 
 from sr_validator import ui_common as ui
 from sr_validator import workflow as wf
 from sr_validator.auth import can
-from sr_validator.extract.claude_cli import ExtractionError
-from sr_validator.extract.text import ScannedPdfError, UnsupportedFileError
-from sr_validator.store import STATUSES, latest_version, list_cases
+from sr_validator.store import STATUSES, latest_version, list_cases, list_users
 
 COLORS = {"red": "#d33", "orange": "#e80", "normal": "inherit", "past": "#888"}
 user, conn = ui.require_login(), ui.get_conn()
@@ -27,8 +23,8 @@ def remaining(case) -> str:
 
 def goto_case(cid: int) -> None:
     st.session_state["case_id"] = cid
-    if Path(__file__).with_name("case.py").exists():
-        st.switch_page("screens/case.py")
+    if ui.review_page_exists():
+        st.switch_page(ui.REVIEW_PAGE)
     st.info("검토 화면은 아직 준비되지 않았습니다.")
 
 
@@ -36,21 +32,11 @@ def register() -> None:
     with st.expander("+ 새 S/R 등록"):
         up = st.file_uploader("S/R 파일 (PDF·Excel·텍스트)", key="upload")
         if up and st.button("읽어 오기"):
-            tmp = Path(tempfile.mkdtemp()) / up.name  # 원래 확장자를 유지한다
+            st.session_state.pop("pending", None)
             try:
-                tmp.write_bytes(up.getvalue())
-                st.session_state["pending"] = wf.prepare_registration(tmp, user, conn=conn)
-            except UnsupportedFileError:
-                st.error("지원하지 않는 형식입니다.")
-            except ScannedPdfError:
-                st.error("스캔 PDF는 아직 지원하지 않습니다.")
-            except ExtractionError as e:
-                st.error(f"추출에 실패했습니다: {e}")
+                st.session_state["pending"] = ui.register_upload(conn, user, up.name, up.getvalue())
             except (ValueError, PermissionError) as e:
                 st.error(str(e))
-            finally:
-                tmp.unlink(missing_ok=True)
-                tmp.parent.rmdir()
         p = st.session_state.get("pending")
         if not p:
             return
@@ -58,15 +44,17 @@ def register() -> None:
         if ex:
             st.write(f"{p.booking_no}의 v{latest_version(conn, ex).version_no + 1}로 등록할까요?")
         c1, c2 = st.columns(2)
-        for col, label, link in ((c1, "예" if ex else "등록", True), (c2, "새 건으로", False)):
-            if (link or ex) and col.button(label, key=f"commit_{link}"):
-                try:
-                    cid, _ = wf.commit_registration(conn, p, user, bookings, link, datetime.now(UTC))
-                except (ValueError, PermissionError) as e:
-                    st.error(str(e))
-                else:
-                    del st.session_state["pending"]
-                    goto_case(cid)
+        if c1.button("예(새 버전으로)" if ex else "등록"):
+            try:
+                cid, _ = wf.commit_registration(conn, p, user, bookings, ex is not None, datetime.now(UTC))
+            except (ValueError, PermissionError) as e:
+                st.error(str(e))
+            else:
+                del st.session_state["pending"]
+                goto_case(cid)
+        if ex and c2.button("취소"):
+            del st.session_state["pending"]
+            st.rerun()
 
 
 if can(user.role, "register"):
@@ -80,10 +68,9 @@ for c in list_cases(conn):
 left = lambda c: wf.time_left(c, now).total_seconds()  # noqa: E731
 open_ = [r for r in rows if r[0].status != "완료"]
 m = st.columns(4)
-m[0].metric("오늘 마감", sum(left(r[0]) < 86400 for r in open_))
+m[0].metric("오늘 마감 (24시간 이내, 지난 마감 제외)", sum(0 <= left(r[0]) < 86400 for r in open_))
 for col, s in zip(m[1:], STATUSES):
-    col.metric({"검토 대기": "검토 대기", "화주 확인 중": "화주 확인 중", "완료": "완료"}[s],
-               sum(r[0].status == s for r in rows))
+    col.metric(s, sum(r[0].status == s for r in rows))
 
 f = st.columns([3, 3, 3, 2, 2])
 q = f[0].text_input("검색 (부킹·화주)").strip().lower()
@@ -99,7 +86,7 @@ if not rows:
 
 W = [2, 1.5, 2.5, 2.5, 2, 1, 1.5, 1.5, 1.5, 1, 1, 1.5]
 heads = ["마감", "부킹", "선명/항차", "화주", "구간", "형식", "검사 결과", "상태", "담당", "버전", "", ""]
-users = [r["username"] for r in conn.execute("SELECT username FROM users ORDER BY username")]
+editors = [u.username for u in list_users(conn) if can(u.role, "edit") and u.username != user.username]
 
 
 def table(items) -> None:
@@ -110,12 +97,12 @@ def table(items) -> None:
         dim = "opacity:.5;" if c.status == "완료" else ""
         color = COLORS[wf.urgency(c, now)]
         check = f"✗{ne} ⚠{nw}" if ne or nw else "✓"
-        cells = [f"<span style='color:{color};font-weight:600'>{remaining(c)}</span><br>{c.si_cutoff}",
-                 c.booking_no, c.vessel_voyage, c.shipper, f"{c.pol}→{c.pod}", v.fmt, check, c.status,
-                 c.assignee or "-", f"v{v.version_no}"]
+        cells = [f"<span style='color:{color};font-weight:600'>{html.escape(remaining(c))}</span><br>"
+                 f"{html.escape(c.si_cutoff)}"]  # 마감 칸만 직접 만든 마크업(내용은 escape함)
+        cells += [html.escape(str(x)) for x in (c.booking_no, c.vessel_voyage, c.shipper,
+                  f"{c.pol}→{c.pod}", v.fmt, check, c.status, c.assignee or "-", f"v{v.version_no}")]
         for col, t in zip(cols, cells):
-            col.markdown(f"<div style='{dim}'>{t if t is cells[0] else html.escape(str(t))}</div>",
-                         unsafe_allow_html=True)
+            col.markdown(f"<div style='{dim}'>{t}</div>", unsafe_allow_html=True)
         if cols[10].button("열기", key=f"open_{c.id}"):
             goto_case(c.id)
         if not can(user.role, "assign") or c.status == "완료":
@@ -126,7 +113,7 @@ def table(items) -> None:
                 st.rerun()
         elif c.assignee == user.username:
             with cols[11].popover("넘기기 ▾"):
-                to = st.selectbox("받을 사람", [u for u in users if u != user.username], key=f"to_{c.id}")
+                to = st.selectbox("받을 사람", editors, key=f"to_{c.id}")
                 if st.button("넘기기", key=f"give_{c.id}"):
                     wf.assign(conn, c.id, to, user)
                     st.rerun()

@@ -11,15 +11,17 @@ try:
     pages = [st.Page("screens/login.py", title="로그인", default=True)]
     if user:
         pages = [st.Page("screens/worklist.py", title="작업 목록", default=True)]
-        for f, title in (("case.py", "검토"), ("history.py", "수정 이력")):
-            if Path(__file__).with_name("screens").joinpath(f).exists():
-                pages.append(st.Page(f"screens/{f}", title=title))
+        if ui.review_page_exists():
+            pages.append(st.Page(ui.REVIEW_PAGE, title="검토"))
+        if Path(__file__).with_name("screens").joinpath("history.py").exists():
+            pages.append(st.Page("screens/history.py", title="수정 이력"))
     pg = st.navigation(pages, position="top" if user else "hidden")
     if user:
         c1, c2, c3 = st.columns([8, 3, 1])
         c2.markdown(f"👤 **{user.display_name}** ({user.role})")
         if c3.button("로그아웃"):
-            st.session_state.pop("username", None)
+            for k in [k for k in st.session_state if k != "_conn"]:
+                del st.session_state[k]
             st.rerun()
     pg.run()
     ui.footer()
