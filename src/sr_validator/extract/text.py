@@ -55,11 +55,11 @@ def _pdf_flags_visitor(path: Path) -> set[str]:
         elif op == "Q" and stack:
             st["white"], st["tr"] = stack.pop()
         elif op == "rg" and len(a) == 3:
-            st["white"] = a == [1, 1, 1]
+            st["white"] = all(x >= 0.95 for x in a)
         elif op == "g" and len(a) == 1:
-            st["white"] = a[0] == 1
+            st["white"] = a[0] >= 0.95
         elif op == "k" and len(a) == 4:
-            st["white"] = a == [0, 0, 0, 0]
+            st["white"] = all(x <= 0.05 for x in a)
         elif op == "Tr" and args:
             st["tr"] = int(args[0])
 
@@ -67,10 +67,11 @@ def _pdf_flags_visitor(path: Path) -> set[str]:
         if text.strip():
             if st["white"]:
                 flags.add("hidden:white_text")
-            if st["tr"] == 3:
+            if st["tr"] in (3, 7):
                 flags.add("hidden:invisible_text")
 
-    # shortcut: color spaces other than rg/g/k (sc/scn, ICC) are not tracked, add if seen in real attachments
+    # shortcut: not detected - PDF: sc/scn/ICC colours, tiny fonts, off-page coordinates; xlsx: white-font cells,
+    # zero-width columns / zero-height rows without hidden flag, far-away cells. Add if seen in real attachments
     for page in PdfReader(path).pages:
         st["white"], st["tr"] = False, 0
         stack.clear()

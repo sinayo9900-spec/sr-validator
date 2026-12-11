@@ -165,3 +165,23 @@ def test_pdf_visitor_failure_fails_closed(tmp_path, monkeypatch):
     monkeypatch.setattr(text_mod, "_pdf_flags_visitor", boom)
     t, f = file_to_text_flags(p)
     assert sr.booking_no in t and f == ["hidden:unchecked"]
+
+
+def test_pdf_near_white_text_flag(tmp_path):
+    p = tmp_path / "a.pdf"
+    c = canvas.Canvas(str(p))
+    c.setFillColorRGB(0.99, 0.99, 0.99)
+    c.drawString(40, 700, "sneaky")
+    c.save()
+    assert file_to_text_flags(p)[1] == ["hidden:white_text"]
+
+
+def test_pdf_tr7_flag(tmp_path):
+    p = tmp_path / "a.pdf"
+    c = canvas.Canvas(str(p))
+    t = c.beginText(40, 600)
+    t.setTextRenderMode(7)
+    t.textLine("clipped")
+    c.drawText(t)
+    c.save()
+    assert file_to_text_flags(p)[1] == ["hidden:invisible_text"]
