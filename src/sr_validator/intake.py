@@ -12,6 +12,7 @@ from sr_validator.extract.text import ScannedPdfError, UnsupportedFileError, fil
 from sr_validator.gate import GateFacts, GateResult, evaluate
 from sr_validator.identity import Identity, judge
 from sr_validator.recording import ReplayMissError
+from sr_validator.schema import get_path
 from sr_validator.signals import collect
 from sr_validator.store import User
 
@@ -52,19 +53,27 @@ def process_mail(conn, mail_id: int, bookings, runner, extractor, config: AgentC
     ctx = ToolContext(conn, mail, ident, bookings, extractor, base_dir)
     pre: dict[str, tuple[str, list[str]]] = {}
     for a in mail.attachments:
-        p = _attachment_path(ctx, a.get("id"))
+        aid = a.get("id")
         try:
-            if p is None or p.stat().st_size > workflow.MAX_FILE_BYTES:
+            p = _attachment_path(ctx, aid)
+            if p is None:
+                raise OSError("경로를 확인할 수 없음")
+            if p.stat().st_size > workflow.MAX_FILE_BYTES:
                 raise UnsupportedFileError
-            pre[a["id"]] = file_to_text_flags(p)
-        except (UnsupportedFileError, ScannedPdfError, OSError):
-            pre[a["id"]] = ("", [])  # 도구가 오류를 알린다
-    sig = collect(mail.body, pre, ident, bookings, None if "classifier_off" in ablation else classifier)
+            pre[aid] = file_to_text_flags(p)
+        except (UnsupportedFileError, ScannedPdfError):
+            pre[aid] = ("", [])  # 도구가 오류를 알린다
+        except ReplayMissError:
+            raise
+        except Exception:
+            pre[aid] = ("", ["hidden:unchecked"])  # 검사 못 한 첨부는 위험으로 본다
+    head = f"{mail.subject or ''}\n{mail.body}"
+    sig = collect(head, pre, ident, bookings, None if "classifier_off" in ablation else classifier)
     cfg = AgentConfig(**{**config.__dict__, "use_delimiters": False}) if "delimiters_off" in ablation else config
     res = run_agent(ctx, runner, cfg, now=now)
     own = ident.shipper if ident.level == "verified" else None
     foreign = {t for b in bookings.values() if b.shipper != own for t in (b.booking_no, b.shipper)}
-    facts = GateFacts(ident, sig, "\n".join([mail.body, *(t for t, _ in pre.values())]), ctx.seen_values,
+    facts = GateFacts(ident, sig, "\n".join([head, *(t for t, _ in pre.values())]), ctx.seen_values,
                       foreign, {c.phone for c in contacts})
     auto = []
     with conn:
@@ -78,9 +87,13 @@ def process_mail(conn, mail_id: int, bookings, runner, extractor, config: AgentC
                 aid = payload["attachment_id"]
                 att = next(a for a in mail.attachments if a["id"] == aid)
                 path = _attachment_path(ctx, aid)
+                try:
+                    b64 = base64.b64encode(path.read_bytes()).decode()
+                except Exception:
+                    b64 = None
+                    g = GateResult(g.tier, False, g.needs_phone, [*g.reasons, "첨부를 읽을 수 없음"], g.badges)
                 payload.update(filename=att.get("filename"), fmt=(path.suffix.lower().lstrip(".") if path else ""),
-                               text=ctx.texts.get(aid, ("", []))[0],
-                               file_b64=base64.b64encode(path.read_bytes()).decode() if path else None)
+                               text=ctx.texts.get(aid, ("", []))[0], file_b64=b64)
             pid = store._add_proposal(conn, {
                 "run_id": res.run_id, "mail_id": mail_id, "case_id": d.case_id, "case_version": d.case_version,
                 "kind": d.kind, "payload": payload, "tier": g.tier, "allowed": g.allowed,
@@ -123,7 +136,15 @@ def approve(conn: sqlite3.Connection, proposal_id: int, user: User, bookings, ph
             raise stale
     elif p.kind == "case" and store.find_case(conn, p.payload["booking_no"]):
         raise stale
-    pl, tag = p.payload, f"에이전트 제안 #{p.id} 승인: {reason}"
+    pl = p.payload
+    if p.kind == "edit":  # edit_value는 새 버전을 만들지 않으므로 같은 버전 안의 값 변경은 현재 값 대조로 잡는다
+        try:
+            cur = get_path(workflow.review_state(conn, p.case_id, bookings).raw, pl["field"])
+        except (KeyError, IndexError, TypeError):
+            cur = None
+        if str(cur if cur is not None else "").strip() != str(pl.get("old_value") if pl.get("old_value") is not None else "").strip():
+            raise stale
+    tag = f"에이전트 제안 #{p.id} 승인: {reason}"
     # 원자성: 결정을 먼저 쓴다(아직 commit 전). workflow 함수가 내부 `with conn:`으로 commit할 때
     # 결정과 변경이 한 트랜잭션으로 함께 확정되고, 실패하면 둘 다 롤백된다.
     try:
@@ -153,4 +174,4 @@ def reject(conn, proposal_id: int, user: User, reason: str, now: datetime) -> No
     workflow._require(user, _ACTION[p.kind])
     with conn:
         store._add_decision(conn, p.id, "rejected", user.username, False, reason, now)
-        workflow._log(conn, user, p.case_id, None, "agent_proposal_rejected", field=p.kind, reason=reason)
+        workflow._log(conn, user, p.case_id, None, "agent_proposal_rejected", field=p.kind, reason=f"에이전트 제안 #{p.id} 거절: {reason}")

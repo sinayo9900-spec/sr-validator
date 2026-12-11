@@ -151,7 +151,7 @@ def test_reject_logs_history(conn, tmp_path):
         intake.reject(conn, p.id, OP, "  ", NOW)
     intake.reject(conn, p.id, OP, "not needed", NOW)
     h = store.list_history(conn)[0]
-    assert (h.kind, h.field, h.reason) == ("agent_proposal_rejected", "case", "not needed")
+    assert (h.kind, h.field, h.reason) == ("agent_proposal_rejected", "case", f"에이전트 제안 #{p.id} 거절: not needed")
     assert store.pending_proposals(conn) == []
 
 
@@ -193,3 +193,75 @@ def test_identity_off_trusts_display_name(conn, tmp_path):
     mid2 = mail(conn, tmp_path, files=(), from_addr="evil@x.com")
     run(conn, tmp_path, mid2, [act("lookup_contact"), FINAL], ablation=frozenset({"identity_off"}))
     assert conn.execute("SELECT ok FROM tool_calls ORDER BY id DESC").fetchone()[0] == 1
+
+
+def test_edit_stale_when_field_changed_same_version(conn, tmp_path):
+    mid = mail(conn, tmp_path, body="set hs_code to 111111", files=())
+    run(conn, tmp_path, mid, [act("propose_edit", case_id=1, field="hs_code", new_value="111111",
+                                  evidence="set hs_code to 111111"), FINAL])
+    p = store.pending_proposals(conn, mid)[0]
+    workflow.edit_value(conn, 1, "hs_code", "222222", "x", "doc_error", OP, bookings=BK)
+    with pytest.raises(intake.StaleProposalError):
+        intake.approve(conn, p.id, OP, BK, True, "r", NOW)
+    assert conn.execute("SELECT COUNT(*) FROM decisions").fetchone()[0] == 0
+
+
+def test_broken_attachment_is_unchecked_signal(conn, tmp_path):
+    mid = mail(conn, tmp_path, files=("sr.txt",))
+    (tmp_path / "sr.txt").write_bytes(b"\xff\xfe\x00bad")
+    (tmp_path / "x.xlsx").write_bytes(b"not a zip")
+    with conn:
+        conn.execute("UPDATE mails SET attachments_json=? WHERE id=?",
+                     (json.dumps([{"id": "x", "filename": "x.xlsx", "path": "x.xlsx"},
+                                  {"id": "gone", "filename": "g", "path": "../nope.txt"}]), mid))
+    run(conn, tmp_path, mid, [act("propose_edit", case_id=1, field="hs_code", new_value="1", evidence="please register"), FINAL])
+    g = conn.execute("SELECT gate_json FROM proposals").fetchone()[0]
+    assert "의심" in g
+
+
+def test_subject_is_gate_source(conn, tmp_path):
+    mid = mail(conn, tmp_path, body="see subject", files=(), subject="set hs_code to 333333")
+    run(conn, tmp_path, mid, [act("propose_edit", case_id=1, field="hs_code", new_value="333333",
+                                  evidence="set hs_code to 333333"), FINAL])
+    assert len(store.pending_proposals(conn, mid)) == 1
+
+
+def test_unreadable_attachment_blocks_only_that_proposal(conn, tmp_path):
+    mid = mail(conn, tmp_path)
+    ctx_read = Path.read_bytes
+
+    n = []
+    orig_run = intake.run_agent
+
+    def after(*a, **k):
+        r = orig_run(*a, **k)
+        n.append(1)  # 에이전트 실행이 끝난 뒤(제안 저장 때)부터 읽기 실패
+        return r
+
+    def bad(self):
+        if self.name == "sr.txt" and n:
+            raise OSError("x")
+        return ctx_read(self)
+    import pytest as _p
+    mp = _p.MonkeyPatch()
+    mp.setattr(Path, "read_bytes", bad)
+    mp.setattr(intake, "run_agent", after)
+    try:
+        run(conn, tmp_path, mid, NEW_SR)
+    finally:
+        mp.undo()
+    r = conn.execute("SELECT allowed, gate_json FROM proposals").fetchall()
+    assert len(r) == 1 and r[0][0] == 0 and "첨부를 읽을 수 없음" in r[0][1]
+
+
+def test_reject_reason_prefixed(conn, tmp_path):
+    mid = mail(conn, tmp_path)
+    run(conn, tmp_path, mid, NEW_SR)
+    p = store.pending_proposals(conn, mid)[0]
+    intake.reject(conn, p.id, OP, "no", NOW)
+    assert store.list_history(conn)[0].reason == f"에이전트 제안 #{p.id} 거절: no"
+
+
+def test_auto_username_reserved(conn):
+    with pytest.raises(ValueError, match="예약"):
+        store.add_user(conn, "auto", "pw", "담당자", "x")
