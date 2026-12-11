@@ -125,3 +125,12 @@ def test_targets_candidates(env):
     t = {x.key: x for x in targets(st, rows)}["total_packages"]
     assert "1127" in t.candidates and "1,127" in t.candidates
     assert all(len(c) >= 3 for x in targets(st, rows) for c in x.candidates)
+
+
+def test_targets_omit_empty_candidates(env):
+    from sr_validator.view import targets
+    conn, bk, u, case = env
+    st = wf.edit_value(conn, case.id, "total_packages", "1127", "t", "doc_error", u, bookings=bk)
+    rows = build_rows(st)
+    assert all(t.candidates for t in targets(st, rows))
+    assert "containers" not in {t.key for t in targets(st, rows)}

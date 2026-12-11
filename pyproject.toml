@@ -5,6 +5,7 @@ description = "선적요청서(S/R) 오류 사전 검증기 (개인 포트폴리
 requires-python = ">=3.12"
 dependencies = [
     "openpyxl>=3.1.5",
+    "pillow>=13.0.0",
     "pypdf>=7.3.1",
     "pypdfium2>=5.15.2",
     "reportlab>=5.1.3",

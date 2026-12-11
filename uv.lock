@@ -972,6 +972,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "openpyxl" },
+    { name = "pillow" },
     { name = "pypdf" },
     { name = "pypdfium2" },
     { name = "reportlab" },
@@ -986,6 +987,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "openpyxl", specifier = ">=3.1.5" },
+    { name = "pillow", specifier = ">=13.0.0" },
     { name = "pypdf", specifier = ">=7.3.1" },
     { name = "pypdfium2", specifier = ">=5.15.2" },
     { name = "reportlab", specifier = ">=5.1.3" },

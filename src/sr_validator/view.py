@@ -136,7 +136,8 @@ def targets(state: ReviewState, rows: list[Row]) -> list[Target]:
             cands = [r.value] + ([str(plain)] if plain is not None and not isinstance(plain, (dict, list)) else [])
         cands = tuple(c for c in dict.fromkeys(cands) if len(c) >= 3)
         sev = r.status if r.status in ("error", "warning", "fixed") else "ok"
-        out.append(Target(r.field, r.label, sev, cands))
+        if cands:  # 찾을 값이 없는 행은 "못 찾음"으로 세지 않는다
+            out.append(Target(r.field, r.label, sev, cands))
     return out
 
 

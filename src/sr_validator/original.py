@@ -40,7 +40,8 @@ def render_pdf(data: bytes, *, scale: float = 2.0, max_pages: int = 10) -> list[
             page = doc[i]
             try:
                 w, h = page.get_size()
-                out.append(PdfPage(page.render(scale=scale).to_pil(), w, h))
+                sc = min(scale, 2400 / max(w, h))  # 쪽이 아주 커도 이미지는 긴 변 2400px 이하
+                out.append(PdfPage(page.render(scale=sc).to_pil(), w, h))
             finally:
                 page.close()
         return out
@@ -56,7 +57,11 @@ def pdf_boxes(data: bytes, targets: list[Target], *, max_pages: int = 10) -> tup
         try:
             for i in range(min(len(doc), max_pages)):
                 page = doc[i]
-                pages.append((i, page, page.get_textpage(), *page.get_size()))
+                try:
+                    pages.append((i, page, page.get_textpage()))
+                except Exception:
+                    page.close()
+                    raise
             for t in targets:
                 box = next(filter(None, (_find(pages, c, t) for c in t.candidates)), None)
                 if box:
@@ -64,7 +69,7 @@ def pdf_boxes(data: bytes, targets: list[Target], *, max_pages: int = 10) -> tup
                 else:
                     missing.append(t.key)
         finally:
-            for _, page, tp, *_ in pages:
+            for _, page, tp in pages:
                 tp.close()
                 page.close()
     finally:
@@ -74,17 +79,30 @@ def pdf_boxes(data: bytes, targets: list[Target], *, max_pages: int = 10) -> tup
 
 def _find(pages, cand: str, t: Target) -> Box | None:
     whole = cand[0].isalnum() and cand[-1].isalnum()
-    for i, _, tp, w, h in pages:
+    for i, page, tp in pages:
         s = tp.search(cand, match_case=False, match_whole_word=whole)
-        r = s.get_next()
+        try:
+            r = s.get_next()
+        finally:
+            s.close()
         if not r:
             continue
         a, n = r
-        l1, b1, r1, t1 = tp.get_charbox(a)
-        l2, b2, r2, t2 = tp.get_charbox(a + n - 1)
-        return Box(i, min(l1, l2) / w, 1 - max(t1, t2) / h, max(r1, r2) / w, 1 - min(b1, b2) / h,
-                   t.key, t.severity)
+        cl, cb, cr, ct = page.get_cropbox()
+        pts = [((x - cl) / (cr - cl), (ct - y) / (ct - cb)) for x, y in _corners(tp, a, a + n - 1)]
+        rot = page.get_rotation() % 360  # 시계 방향, 렌더된 이미지 기준
+        pts = [{0: (x, y), 90: (1 - y, x), 180: (1 - x, 1 - y), 270: (y, 1 - x)}[rot] for x, y in pts]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        if min(xs + ys) < 0 or max(xs + ys) > 1:
+            return None  # 쪽 밖이면 가짜 상자를 그리지 않는다
+        return Box(i, min(xs), min(ys), max(xs), max(ys), t.key, t.severity)
     return None
+
+
+def _corners(tp, first: int, last: int):
+    l1, b1, r1, t1 = tp.get_charbox(first)
+    l2, b2, r2, t2 = tp.get_charbox(last)
+    return [(min(l1, l2), min(b1, b2)), (max(r1, r2), max(t1, t2))]
 
 
 @dataclass
@@ -94,7 +112,7 @@ class Sheet:
 
 
 def xlsx_sheets(data: bytes, *, max_rows: int = 200, max_cols: int = 30) -> list[Sheet]:
-    wb = openpyxl.load_workbook(io.BytesIO(data), data_only=True)
+    wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     try:
         return [Sheet(ws.title, [["" if c is None else str(c) for c in row]
                                  for row in ws.iter_rows(max_row=max_rows, max_col=max_cols, values_only=True)])
@@ -176,10 +194,15 @@ def mail_view(data: bytes, fmt: str) -> Mail:
         msg = BytesParser(policy=policy.default).parsebytes(data)
         headers = [(h, str(msg[h])) for h in ("From", "To", "Subject", "Date") if msg[h]]
         plain, html_ = msg.get_body(("plain",)), msg.get_body(("html",))
-        if plain:
-            body = plain.get_content()
-        else:
-            body = _html_text(html_.get_content()) if html_ else ""
+        part = plain or html_
+        body = ""
+        if part:
+            try:
+                body = part.get_content()
+            except (LookupError, UnicodeError):  # 모르는 charset
+                body = (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
+            if not plain:
+                body = _html_text(body)
         return Mail(headers, body, [a.get_filename() or "" for a in msg.iter_attachments()])
     for enc in ("utf-8-sig", "cp949"):
         try:

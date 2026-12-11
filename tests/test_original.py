@@ -89,3 +89,58 @@ def test_mail_eml_html_only():
     m = mail_view(eml, "eml")
     assert "BKG:" in m.body and "KB1" in m.body and "<" not in m.body and "evil" not in m.body
     assert ("Subject", "SR") in m.headers and m.attachments == ["sr.pdf"]
+
+
+def _ink(page, box):
+    im = page.image.convert("L")
+    w, h = im.size
+    reg = im.crop((int(box.x0 * w), int(box.y0 * h), int(box.x1 * w) + 1, int(box.y1 * h) + 1))
+    px = list(reg.tobytes())
+    return sum(p < 128 for p in px) / len(px)
+
+
+def _one(rotate=0, crop=None, size=A4):
+    b = io.BytesIO()
+    c = canvas.Canvas(b, pagesize=size)
+    c.setFont("Helvetica-Bold", 20)
+    c.drawString(100, 700, "KB9823754")
+    if crop:
+        c.setCropBox(crop)
+    c.showPage()
+    c.save()
+    if not rotate:
+        return b.getvalue()
+    from pypdf import PdfReader, PdfWriter  # reportlab setPageRotation은 MediaBox까지 돌려 버려서 /Rotate는 pypdf로
+    w = PdfWriter(clone_from=PdfReader(io.BytesIO(b.getvalue())))
+    w.pages[0].rotate(rotate)
+    o = io.BytesIO()
+    w.write(o)
+    return o.getvalue()
+
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize("rotate,crop", [(0, None), (90, None), (180, None), (270, None),
+                                         (0, (50, 300, 545, 842)), (90, (50, 300, 545, 842))])
+def test_pdf_box_has_ink(rotate, crop):
+    data = _one(rotate, crop)
+    boxes, missing = pdf_boxes(data, [T("b", "KB9823754")])
+    assert not missing and 0 <= boxes[0].x0 < boxes[0].x1 <= 1 and 0 <= boxes[0].y0 < boxes[0].y1 <= 1
+    assert _ink(render_pdf(data)[0], boxes[0]) > 0.05
+
+
+def test_pdf_text_outside_cropbox_is_missing():
+    data = _one(0, (300, 0, 595, 300))  # 글자는 크롭 밖
+    boxes, missing = pdf_boxes(data, [T("b", "KB9823754")])
+    assert boxes == [] and missing == ["b"]
+
+
+def test_render_caps_long_side():
+    p = render_pdf(_one(size=(5000, 4000)))[0]
+    assert max(p.image.size) <= 2400
+
+
+def test_mail_unknown_charset():
+    eml = b"Subject: x\nContent-Type: text/plain; charset=x-unknown-cs\n\nhello BKG"
+    assert "hello BKG" in mail_view(eml, "eml").body
