@@ -89,14 +89,14 @@ def prepare_registration(path: Path, user, extractor=extract_with_claude, *, con
                    existing.id if existing else None, data)
 
 
-def _new_version(conn, cid, p: Pending, user, now) -> int:
+def _new_version(conn, cid, p: Pending, user, now, reason: str | None = None) -> int:
     v = _add_version(conn, cid, p.filename, p.fmt, p.text, p.extraction, p.extractor, now, p.file_bytes)
-    _log(conn, user, cid, v, "new_version", new=f"v{v}")
+    _log(conn, user, cid, v, "new_version", new=f"v{v}", reason=reason)
     return v
 
 
 def commit_registration(conn, pending: Pending, user, bookings: dict[str, Booking],
-                        link: bool, now: datetime) -> tuple[int, int]:
+                        link: bool, now: datetime, reason: str | None = None) -> tuple[int, int]:
     _require(user, "register")
     _need_aware(now)
     # 확인(prepare)과 쓰기 사이의 경쟁은 1인 로컬 사용 전제로 따로 잠그지 않는다
@@ -105,7 +105,7 @@ def commit_registration(conn, pending: Pending, user, bookings: dict[str, Bookin
             cid = pending.existing_case_id
             if get_case(conn, cid).booking_no != pending.booking_no:
                 raise ValueError("부킹번호가 연결할 건과 다릅니다")
-            v = _new_version(conn, cid, pending, user, now)
+            v = _new_version(conn, cid, pending, user, now, reason)
             _set_status(conn, cid, "검토 대기")
             return cid, v
         if not pending.booking_no:
@@ -118,7 +118,7 @@ def commit_registration(conn, pending: Pending, user, bookings: dict[str, Bookin
         src = b or sr
         cid = _create_case(conn, pending.booking_no, src.vessel_voyage, src.shipper, src.pol,
                           src.pod, cutoff)
-        return cid, _new_version(conn, cid, pending, user, now)
+        return cid, _new_version(conn, cid, pending, user, now, reason)
 
 
 def review_state(conn, case_id: int, bookings: dict[str, Booking]) -> ReviewState:
