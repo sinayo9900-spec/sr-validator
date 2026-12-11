@@ -44,7 +44,7 @@ _SUFFIX = {"co", "ltd", "inc", "corp", "limited", "llc", "주식회사", "주"}
 _HOST = re.compile(r"(?<![\w@])((?:[a-z0-9-]+\.)+[a-z]{2,})(?:/\S*)?", re.I)
 _FILE_EXT = set("pdf xlsx xls xlsm csv doc docx txt jpg jpeg png zip eml msg".split())  # 첨부 파일명은 도메인이 아님
 _MON = "jan feb mar apr may jun jul aug sep oct nov dec".split()
-_MN = r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+_MN = r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|(?-i:May)|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
 _H = r"(?:\s*(?P<{0}>\d{{1,2}})\s*시(?!간))?"
 _MD = re.compile(r"(?P<km>\d{1,2})\s*월\s*(?P<kd>\d{1,2})\s*일" + _H.format("kh")
                  + rf"|\b(?P<m1>{_MN})\.?\s*(?P<d1>\d{{1,2}})\b" + _H.format("h1")
@@ -116,6 +116,11 @@ def _date_notation_bad(body: str, seen: set[str]) -> list[str]:
     return bad
 
 
+def _drop_filename(m: re.Match) -> str:
+    """파일명은 숫자 검사에서 뺀다. 단 전화번호처럼 긴 숫자열이 들어 있으면 남겨 검사한다."""
+    return m.group() if any(len(_digits(r.group())) >= 7 for r in _RUN.finditer(m.group())) else " "
+
+
 def _reply_checks(p: dict, f: GateFacts) -> list[str]:
     raw = p.get("body") or ""
     body = _clean(raw)
@@ -137,7 +142,7 @@ def _reply_checks(p: dict, f: GateFacts) -> list[str]:
     for a, d in _CNTR.findall(body):
         if a + _digits(d) not in seen:
             bad.append(a + _digits(d))
-    body = re.sub(r"\S+\.(?:" + "|".join(_FILE_EXT) + r")\b", " ", _CNTR.sub(" CNTR ", body), flags=re.I)
+    body = re.sub(r"\S+\.(?:" + "|".join(_FILE_EXT) + r")\b", _drop_filename, _CNTR.sub(" CNTR ", body), flags=re.I)
     g = _grounded_digits(f.seen_values, f.contact_phones)
     phone = False
     for m in _RUN.finditer(body):  # 전화·중량·날짜·일시 어떤 표기든 숫자열 전수 대조

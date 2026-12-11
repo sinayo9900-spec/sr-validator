@@ -291,3 +291,15 @@ def test_r3_fail_closed(monkeypatch):
 
 def test_r3_filename_digits_and_honorifics():
     assert evaluate(reply("KB1111111 attached m0001-SR.pdf, Mr.Kim Ms.Park"), facts(seen=S2)).allowed
+
+
+# --- fix round 4 ---
+def test_r4_filename_disguised_phone():
+    blocked("KB1111111 call 070-000-0123.pdf", seen=S2)
+    assert evaluate(reply("KB1111111 attached m0001-SR.pdf"), facts(seen=S2)).allowed
+    assert evaluate(reply("received SR_KB1111111.pdf"), facts(seen=S2)).allowed
+
+
+def test_r4_may_only_capitalised():
+    blocked("KB1111111 by May 18", seen=S2)
+    assert evaluate(reply("KB1111111 you may 18 containers"), facts(seen=S2)).reasons == []
