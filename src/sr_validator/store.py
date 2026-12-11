@@ -97,8 +97,8 @@ CREATE TRIGGER IF NOT EXISTS history_no_delete BEFORE DELETE ON history
 CREATE TABLE IF NOT EXISTS contacts(
   email TEXT PRIMARY KEY, shipper TEXT NOT NULL, name TEXT, phone TEXT, verified_on TEXT);
 CREATE TABLE IF NOT EXISTS mails(
-  id INTEGER PRIMARY KEY, thread_id TEXT, from_addr TEXT, display_name TEXT, reply_to TEXT, to_addr TEXT,
-  subject TEXT, body TEXT, received_at TEXT, attachments_json TEXT NOT NULL DEFAULT '[]');
+  id INTEGER PRIMARY KEY, thread_id TEXT, from_addr TEXT NOT NULL, display_name TEXT, reply_to TEXT, to_addr TEXT,
+  subject TEXT, body TEXT NOT NULL, received_at TEXT, attachments_json TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS agent_runs(
   run_id TEXT PRIMARY KEY, mail_id INTEGER, started_at TEXT, ended_at TEXT, status TEXT, category TEXT,
   summary TEXT, steps INTEGER, cost_usd REAL, seconds REAL, prompt_version TEXT, config_json TEXT);
@@ -156,6 +156,11 @@ def connect(path: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA recursive_triggers=ON")  # REPLACE의 암묵 삭제에도 삭제 차단 트리거가 걸리게
+    row = conn.execute("SELECT sql FROM sqlite_master WHERE name='history'").fetchone()
+    if row and "agent_proposal_rejected" not in row["sql"]:
+        conn.close()
+        raise RuntimeError("DB가 이전 버전입니다. scripts/seed_demo.py로 다시 만드세요")
     create_schema(conn)
     if "file_bytes" not in [r["name"] for r in conn.execute("PRAGMA table_info(versions)")]:
         try:
@@ -294,14 +299,14 @@ def _set_assignee(conn, case_id, username) -> None:
 @dataclass
 class Mail:
     id: int
-    thread_id: str
+    thread_id: str | None
     from_addr: str
-    display_name: str
+    display_name: str | None
     reply_to: str | None
-    to_addr: str
-    subject: str
+    to_addr: str | None
+    subject: str | None
     body: str
-    received_at: str
+    received_at: str | None
     attachments: list
 
 
@@ -357,7 +362,7 @@ def _add_mail(conn, m: dict) -> int:
         "INSERT INTO mails(thread_id,from_addr,display_name,reply_to,to_addr,subject,body,received_at,"
         "attachments_json) VALUES (?,?,?,?,?,?,?,?,?)",
         (m.get("thread_id"), m["from_addr"], m.get("display_name"), m.get("reply_to"), m.get("to_addr"),
-         m.get("subject"), m.get("body"), m.get("received_at"), _j(m.get("attachments", [])))).lastrowid
+         m.get("subject"), m["body"], m.get("received_at"), _j(m.get("attachments", [])))).lastrowid
 
 
 def _mail_from_row(r) -> Mail:

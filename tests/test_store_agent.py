@@ -95,3 +95,29 @@ def test_decision_check(conn):
         pid = store._add_proposal(conn, _prop())
     with pytest.raises(sqlite3.IntegrityError), conn:
         store._add_decision(conn, pid, "maybe", "u", False, None)
+
+
+def test_replace_decision_blocked(conn):
+    with conn:
+        pid = store._add_proposal(conn, _prop())
+        store._add_decision(conn, pid, "approved", "u", False, None)
+    with pytest.raises(sqlite3.DatabaseError, match="기록은 수정·삭제할 수 없습니다"):
+        conn.execute("INSERT OR REPLACE INTO decisions(id,proposal_id,decision,username) VALUES (99,?,'rejected','x')", (pid,))
+    assert conn.execute("SELECT decision FROM decisions").fetchone()[0] == "approved"
+
+
+def test_contact_replace_still_works(conn):
+    with conn:
+        store._add_contact(conn, Contact("S", "N", "a@b.com", "1", "d"))
+        store._add_contact(conn, Contact("S2", "N", "a@b.com", "2", "d"))
+    assert [c.shipper for c in store.list_contacts(conn)] == ["S2"]
+
+
+def test_old_db_rejected(tmp_path):
+    p = tmp_path / "old.db"
+    c = sqlite3.connect(p)
+    c.execute("CREATE TABLE history(id INTEGER PRIMARY KEY, kind TEXT CHECK(kind IN ('edit')))")
+    c.commit()
+    c.close()
+    with pytest.raises(RuntimeError, match="이전 버전"):
+        store.connect(p)
