@@ -13,6 +13,8 @@ try:
         pages.append(st.Page("screens/history.py", title="수정 이력"))
         pages.append(st.Page("screens/inbox.py", title="수신함"))
         pages.append(st.Page("screens/approvals.py", title="승인 대기열"))
+        pages.append(st.Page("screens/trace.py", title="실행 기록"))
+        pages.append(st.Page("screens/eval_report.py", title="평가 리포트"))
     pg = st.navigation(pages, position="top" if user else "hidden")
     if user:
         c1, c2, c3 = st.columns([8, 3, 1])
