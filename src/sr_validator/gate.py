@@ -40,6 +40,7 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
 _SUFFIX = {"co", "ltd", "inc", "corp", "limited", "llc", "주식회사", "주"}
 _HOST = re.compile(r"(?<![\w@])((?:[a-z0-9-]+\.)+[a-z]{2,})(?:/\S*)?", re.I)
+_FILE_EXT = set("pdf xlsx xls xlsm csv doc docx txt jpg jpeg png zip eml msg".split())  # 첨부 파일명은 도메인이 아님
 _MON = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 _MD = re.compile(r"(\d{1,2})\s*월\s*(\d{1,2})\s*일(?:\s*(\d{1,2})\s*시)?"
                  r"|\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?"
@@ -88,7 +89,8 @@ def _dates(seen: set[str]) -> tuple[set, set, set]:
 
 
 def _hosts(text: str) -> set[str]:
-    return {h.lower().rstrip(".") for h in _HOST.findall(text.replace("@", " "))}
+    hs = {h.lower().rstrip(".") for h in _HOST.findall(text.replace("@", " "))}
+    return {h for h in hs if h.rpartition(".")[2] not in _FILE_EXT}
 
 
 def _date_notation_bad(body: str, seen: set[str]) -> list[str]:

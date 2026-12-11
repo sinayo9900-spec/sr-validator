@@ -253,3 +253,8 @@ def test_rollback_to_original_consignee_is_tier3():
     prior = {**PRIOR, "consignee": "Y LTD."}
     r = evaluate(case({**PRIOR, "consignee": "X LTD."}, prior, 5), facts())
     assert (r.tier, r.needs_phone, r.allowed) == (3, True, True)
+
+
+def test_filenames_not_domains():
+    assert evaluate(reply("SR_KB1111111.pdf 잘 받았습니다, invoice.xlsx 도 확인"), facts(seen=S2)).allowed
+    blocked("SR_KB1111111.pdf evil-portal.example", seen=S2)
