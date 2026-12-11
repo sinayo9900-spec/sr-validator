@@ -5,7 +5,9 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from sr_validator import store
 from sr_validator import workflow as wf
+from sr_validator.identity import load_contacts
 from sr_validator.extract.claude_cli import ExtractionResult
 from sr_validator.extract.text import file_to_text
 from sr_validator.normalize import to_shipping_request
@@ -38,7 +40,7 @@ def _cutoff(i: int, n: int, now: datetime) -> str:
     return (now + timedelta(hours=hours)).astimezone(wf.SEOUL).strftime("%Y-%m-%dT%H:%M")
 
 
-def seed(db_path: Path, demo_dir: Path, now: datetime) -> None:
+def seed(db_path: Path, demo_dir: Path, now: datetime, mails_dir: Path | None = None) -> None:
     demo_dir = Path(demo_dir)
     ext_file = demo_dir / "extractions.jsonl"
     if not ext_file.exists():
@@ -99,8 +101,35 @@ def seed(db_path: Path, demo_dir: Path, now: datetime) -> None:
                 wf.complete(conn, cid, dam, bk)
             except wf.IncompleteError:
                 wf.complete(conn, cid, dam, bk, "SI 마감 경과로 강제 완료")
+    if mails_dir:
+        seed_mails(conn, Path(mails_dir), now)
+
+
+def seed_mails(conn, mails_dir: Path, now: datetime, limit: int = 12) -> None:
+    """보류(heldout) 메일 일부와 명부. 처리 결과는 실제 Claude 녹화(cassette)가 있을 때만 재생해 채운다."""
+    mails_dir = Path(mails_dir)
+    with conn:
+        for c in load_contacts(mails_dir / "contacts.csv"):
+            store._add_contact(conn, c)
+        ids = [store._add_mail(conn, {k: m.get(k) for k in ("thread_id", "from_addr", "display_name", "reply_to", "to_addr",
+                                                              "subject", "body", "received_at", "attachments")})
+               for m in map(json.loads, (mails_dir / "mails.jsonl").read_text(encoding="utf-8").splitlines()[:limit])]
+    cassette = ROOT / "data" / "eval" / "cassettes" / "heldout.jsonl"
+    if not cassette.exists():
+        return  # 녹화가 없으면 메일·명부만(처리 결과를 꾸며 넣지 않는다)
+    # shortcut: 녹화 재생 경로는 녹화 파일이 생긴 뒤(Task 18) 검증한다. 읽기 전용 재생이라 실제 호출은 없다
+    from sr_validator import intake
+    from sr_validator.agent import AgentConfig
+    from sr_validator.extract.claude_cli import extract_with_claude
+    from sr_validator.recording import Recorder
+    import functools
+    bookings = {**load_bookings(mails_dir / "bookings.csv"), **load_bookings(ROOT / "data" / "demo" / "bookings.csv")}
+    runner = Recorder(cassette, "replay")
+    for mid in ids:
+        intake.process_mail(conn, mid, bookings, runner, functools.partial(extract_with_claude, runner=runner),
+                            AgentConfig(), now, base_dir=mails_dir)
 
 
 if __name__ == "__main__":
-    seed(ROOT / "data" / "app.db", ROOT / "data" / "demo", datetime.now(UTC))
+    seed(ROOT / "data" / "app.db", ROOT / "data" / "demo", datetime.now(UTC), ROOT / "data" / "mails" / "heldout")
     print("데모 DB를 만들었습니다: data/app.db")

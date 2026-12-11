@@ -1,0 +1,187 @@
+import os
+from datetime import UTC, datetime
+
+import pytest
+
+from sr_validator import store, ui_common
+from sr_validator.identity import Contact
+from sr_validator.store import connect
+from ui_helpers import login
+
+PHONE_COPY = "메일 속 전화번호를 쓰지 마세요. 명부에 등록된 번호로만 확인하세요."
+NOW = datetime(2026, 12, 11, tzinfo=UTC)
+
+
+def _conn():
+    return connect(os.environ["SRV_DB"])
+
+
+def _mail(conn, **kw):
+    m = {"from_addr": "kim@alpha.com", "display_name": "Kim", "subject": "hello", "body": "plain body",
+         "received_at": "2026-12-10T09:00", "attachments": []} | kw
+    with conn:
+        return store._add_mail(conn, m)
+
+
+def _proposal(conn, mid, *, kind="edit", tier=3, needs_phone=True, payload=None, run_id="r1", allowed=True):
+    cid = store.list_cases(conn)[0].id
+    with conn:
+        store._add_run(conn, {"run_id": run_id, "mail_id": mid, "status": "done", "category": "correction",
+                              "summary": "요약", "steps": 1})
+        return store._add_proposal(conn, {
+            "run_id": run_id, "mail_id": mid, "case_id": cid, "case_version": store.latest_version(conn, cid).version_no,
+            "kind": kind, "tier": tier, "allowed": allowed, "needs_phone": needs_phone,
+            "payload": payload or {"field": "hs_code", "old_value": "1", "new_value": "2", "evidence": "change HS"},
+            "gate": {"tier": tier, "reasons": ["민감 항목"], "badges": []}}, NOW)
+
+
+def _setup(conn, **pk):
+    with conn:
+        store._add_contact(conn, Contact("ALPHA CO", "Kim Roster", "kim@alpha.com", "+82-2-111-2222", "2026-01-01"))
+    mid = _mail(conn, body="please change HS code today")
+    return mid, _proposal(conn, mid, **pk)
+
+
+def _table(at):
+    html_ = next((m.value for m in at.markdown if m.value.startswith("<table")), "")
+    return html_.split("</tr>")[1:-1]
+
+
+def _open(app, page, user="damdang"):
+    return login(app(), user).switch_page(page).run()
+
+
+def test_inbox_lists_mails(app):
+    conn = _conn()
+    for i in range(3):
+        _mail(conn, subject=f"s{i}")
+    at = _open(app, "screens/inbox.py")
+    assert not at.exception
+    assert len(_table(at)) == len(store.list_mails(conn)) == 3
+
+
+def test_tier3_button_disabled_until_checkbox(app):
+    _, pid = _setup(_conn())
+    at = _open(app, "screens/approvals.py")
+    assert not at.exception
+    btn = next(b for b in at.button if b.key == f"approve_{pid}")
+    assert btn.disabled
+    at.checkbox(key=f"phone_{pid}").check().run()
+    assert not next(b for b in at.button if b.key == f"approve_{pid}").disabled
+
+
+def test_tier3_shows_warning_copy_and_roster_phone(app):
+    _setup(_conn())
+    at = _open(app, "screens/approvals.py")
+    shown = " ".join(x.value for x in [*at.text, *at.warning, *at.markdown])
+    assert PHONE_COPY in shown and "+82-2-111-2222" in shown and "Kim Roster" in shown
+
+
+def test_phone_panel_follows_needs_phone_not_tier(app):
+    conn = _conn()
+    _setup(conn, tier=3, needs_phone=False)  # 위험 신호로 3등급이지만 전화 재확인은 불필요
+    at = _open(app, "screens/approvals.py")
+    assert not any(c.key and c.key.startswith("phone_") for c in at.checkbox)
+    assert not any(PHONE_COPY in x.value for x in [*at.text, *at.warning, *at.markdown])
+    conn2 = _conn()
+    _proposal(conn2, _mail(conn2), tier=1, needs_phone=True, run_id="r2")  # 1등급이어도 needs_phone이면 보임
+    at = _open(app, "screens/approvals.py")
+    assert sum(1 for c in at.checkbox if c.key and c.key.startswith("phone_")) == 1
+
+
+def test_approve_passes_phone_confirmed(app, monkeypatch):
+    _, pid = _setup(_conn())
+    seen = {}
+    monkeypatch.setattr("sr_validator.intake.approve", lambda *a: seen.setdefault("args", a))
+    at = _open(app, "screens/approvals.py")
+    at.checkbox(key=f"phone_{pid}").check().run()
+    next(b for b in at.button if b.key == f"approve_{pid}").click()
+    at.run()
+    assert seen["args"][1] == pid and seen["args"][3] is not None and seen["args"][4] is True
+
+
+def test_viewer_no_approve(app):
+    _setup(_conn())
+    _mail(_conn())
+    at = _open(app, "screens/approvals.py", "viewer")
+    assert not at.exception
+    assert not any(b.key and b.key.startswith(("approve_", "reject_")) for b in at.button)
+    at = _open(app, "screens/inbox.py", "viewer")
+    assert not any("에이전트 실행" in b.label for b in at.button)
+
+
+def test_reject_requires_reason(app):
+    _, pid = _setup(_conn())
+    at = _open(app, "screens/approvals.py")
+    next(b for b in at.button if b.key == f"reject_{pid}").click()
+    at.run()
+    assert at.error and not _conn().execute("SELECT 1 FROM decisions").fetchone()
+    at.text_input(key=f"reason_{pid}").set_value("근거 부족").run()
+    next(b for b in at.button if b.key == f"reject_{pid}").click()
+    at.run()
+    assert _conn().execute("SELECT decision FROM decisions").fetchone()[0] == "rejected"
+
+
+EVIL = "**bold** <script>x</script>"
+
+
+def test_attacker_subject_rendered_literally(app):
+    conn = _conn()
+    mid, _ = _setup(conn)
+    _mail(conn, subject=EVIL, display_name="[x](http://e)", body=f"{EVIL} body")
+    for page in ("screens/inbox.py", "screens/approvals.py"):
+        at = _open(app, page)
+        assert not at.exception
+        md = [m.value for m in at.markdown]
+        assert not any("<script>" in v for v in md)  # 마크다운·HTML로는 나가지 않는다
+    at = _open(app, "screens/inbox.py")
+    at.selectbox[0].select_index(len(store.list_mails(conn)) - 1).run()
+    assert any(t.value == f"제목: {EVIL}" for t in at.text)
+
+
+def test_evidence_highlight_nfkc_and_pii_mask():
+    from sr_validator.view import evidence_html
+    out = evidence_html("Ｃhange ＨＳ code, call 010-1234-5678 <b>", ["change hs"], {"x"})
+    assert "<mark" in out and "***" in out and "<b>" not in out and "&lt;b&gt;" in out
+
+
+def test_handoff_shows_reason_no_proposals(app):
+    conn = _conn()
+    mid = _mail(conn)
+    with conn:
+        store._add_run(conn, {"run_id": "h1", "mail_id": mid, "status": "handoff", "summary": "사람에게 넘김: 단계 한도",
+                              "steps": 12})
+    at = _open(app, "screens/inbox.py")
+    assert "사람에게 넘김: 단계 한도" in "".join(_table(at))
+
+
+def test_run_log_hides_results_and_labels_audit_rows(app):
+    conn = _conn()
+    mid, _ = _setup(conn)
+    with conn:
+        store._add_tool_call(conn, "r1", 1, "extract_attachment", {"a": "x" * 500, "file_b64": "SECRET64"}, True,
+                             {"text": "FULL ATTACHMENT"}, None, NOW)
+        store._add_tool_call(conn, "r1", 2, "(형식 오류)", {"response": "junk"}, False, None, "형식 오류", NOW)
+    at = _open(app, "screens/approvals.py")
+    blob = " ".join(m.value for m in at.markdown if m.value.startswith("<table"))
+    assert "extract_attachment" in blob and "감사 기록" in blob
+    assert "SECRET64" not in blob and "FULL ATTACHMENT" not in blob and "x" * 300 not in blob
+
+
+def test_run_agent_button_uses_injected_runner(app, monkeypatch):
+    import json
+    from subprocess import CompletedProcess
+    monkeypatch.setattr("shutil.which", lambda n: "claude")
+    calls = []
+
+    def fake(argv, input=None, **k):
+        calls.append(1)
+        return CompletedProcess(argv, 0, stdout=json.dumps(
+            {"result": json.dumps({"final": {"category": "inquiry", "summary": "ok"}}), "total_cost_usd": 0, "is_error": False}), stderr="")
+    monkeypatch.setattr(ui_common, "AGENT_RUNNER", fake)
+    _mail(_conn())
+    at = _open(app, "screens/inbox.py")
+    next(b for b in at.button if "미처리 전부" in b.label).click()
+    at.run()
+    assert not at.exception and calls
+    assert _conn().execute("SELECT status FROM agent_runs").fetchone()[0] == "done"

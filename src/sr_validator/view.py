@@ -1,10 +1,12 @@
 """검토 화면용 순수 함수(Streamlit 없음): 행 만들기·정렬·형광펜·mailto."""
 import html
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import quote
 
+from sr_validator.gate import mask_pii
 from sr_validator.schema import ShippingRequest, get_path
 from sr_validator.workflow import ReviewState
 
@@ -164,3 +166,11 @@ def marks_for(state: ReviewState, rows: list[Row]) -> dict[str, str]:
 
 def mailto_link(to: str, subject: str, body: str) -> str:
     return f"mailto:{quote(to, safe='@,')}?subject={quote(subject)}&body={quote(body)}"
+
+
+def evidence_html(text: str, evidences: list[str], allow: set[str]) -> str:
+    """메일 글을 NFKC로 정규화한 채 보여 주고(관문이 NFKC로 비교하므로 근거 인용이 여기서도 찾아진다),
+    개인정보를 가린 뒤 근거 인용을 형광펜으로 칠한다. 표시 글은 원문과 전각·호환 문자만 다르다. 이스케이프는 highlight가 한다."""
+    nf = lambda s: mask_pii(unicodedata.normalize("NFKC", s), allow)  # noqa: E731
+    # shortcut: 인용문 속 줄바꿈·연속 공백은 그대로 비교(공백 변형은 못 찾음), 실데이터에서 보이면 \s+로 완화
+    return highlight(nf(text), {nf(e).strip(): "warning" for e in evidences if e and nf(e).strip()})

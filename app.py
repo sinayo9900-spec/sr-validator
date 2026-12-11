@@ -11,6 +11,8 @@ try:
         pages = [st.Page("screens/worklist.py", title="작업 목록", default=True)]
         pages.append(st.Page(ui.REVIEW_PAGE, title="검토"))
         pages.append(st.Page("screens/history.py", title="수정 이력"))
+        pages.append(st.Page("screens/inbox.py", title="수신함"))
+        pages.append(st.Page("screens/approvals.py", title="승인 대기열"))
     pg = st.navigation(pages, position="top" if user else "hidden")
     if user:
         c1, c2, c3 = st.columns([8, 3, 1])

@@ -1,7 +1,9 @@
 """Streamlit 화면 공통: 연결·로그인 상태·푸터. 쓰기는 모두 workflow를 거친다."""
 import os
+import json
 import re
 import sqlite3
+import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,7 +14,7 @@ from sr_validator.schema import Booking, load_bookings
 from sr_validator import workflow as wf
 from sr_validator.extract.claude_cli import ExtractionError, extract_with_claude
 from sr_validator.extract.text import ENCODING_MSG, ScannedPdfError, UnsupportedFileError
-from sr_validator.store import Case, User, Version, connect, find_user, list_cases
+from sr_validator.store import Case, User, Version, connect, find_user, list_cases, list_contacts, run_tool_calls
 
 ROOT = Path(__file__).resolve().parents[2]
 REVIEW_PAGE = "screens/review.py"
@@ -144,3 +146,45 @@ def case_summaries(conn, now) -> list[CaseSummary]:
                                sum(i.severity == "error" for i in st_.unresolved),
                                sum(i.severity == "warning" for i in st_.unresolved), c, st_.version))
     return sorted(out, key=lambda s: wf.time_left(s.case, now))
+
+
+# 에이전트 실행은 실제 claude -p를 부른다. 테스트는 이 값을 재생·가짜 러너로 바꾼다.
+AGENT_RUNNER = subprocess.run
+MAIL_BASE = ROOT / "data" / "mails" / "heldout"  # 메일 첨부 경로의 기준 폴더
+BADGES = {"verified": "✓확인됨", "lookalike": "⚠유사 도메인", "mismatch": "⚠불일치", "unknown": "?미등록"}
+UNVERIFIED_NOTE = "신원 미확인이라 모든 부킹이 범위 밖입니다"
+
+
+def agent_bookings() -> dict[str, Booking]:
+    b = load_bookings_default()
+    extra = MAIL_BASE / "bookings.csv"
+    return {**load_bookings(extra), **b} if extra.exists() else b
+
+
+def identity(conn, mail):
+    from sr_validator.identity import judge
+    return judge(mail.from_addr, mail.display_name or "", mail.reply_to, list_contacts(conn))
+
+
+def phones(conn) -> set[str]:
+    return {c.phone for c in list_contacts(conn) if c.phone}
+
+
+def html_table(rows: list[dict]) -> None:
+    """st.dataframe은 pandas가 필요한데 일부 환경에서 막혀 있어, 모든 칸을 escape한 HTML 표로 그린다."""
+    import html
+    cell = lambda x: html.escape(" ".join(str(x).split()))  # noqa: E731
+    head = "".join(f"<th style='text-align:left;padding:2px 8px'>{cell(k)}</th>" for k in rows[0])
+    body = "".join("<tr>" + "".join(f"<td style='padding:2px 8px;vertical-align:top'>{cell(v)}</td>" for v in r.values())
+                   + "</tr>" for r in rows)
+    st.markdown(f"<table style='width:100%;font-size:.85rem'><tr>{head}</tr>{body}</table>", unsafe_allow_html=True)
+
+
+def run_log(conn, run_id: str) -> None:
+    """실행 기록: 도구 호출만 보인다. 결과 본문·첨부 텍스트·file_b64는 싣지 않는다."""
+    rows = []
+    for c in run_tool_calls(conn, run_id):
+        a = {k: v for k, v in (c.args or {}).items() if k != "file_b64"} if isinstance(c.args, dict) else c.args
+        rows.append({"단계": c.step, "도구": c.tool, "구분": "감사 기록(도구 호출 아님)" if c.tool.startswith("(") else "도구 호출",
+                     "성공": c.ok, "오류": c.error or "", "인자(앞 200자)": json.dumps(a, ensure_ascii=False)[:200]})
+    html_table(rows) if rows else st.caption("기록된 도구 호출이 없습니다.")
