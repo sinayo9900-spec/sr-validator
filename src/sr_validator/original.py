@@ -49,6 +49,14 @@ def render_pdf(data: bytes, *, scale: float = 2.0, max_pages: int = 10) -> list[
         doc.close()
 
 
+def pdf_page_count(data: bytes) -> int:
+    doc = pdfium.PdfDocument(data)
+    try:
+        return len(doc)
+    finally:
+        doc.close()
+
+
 def pdf_boxes(data: bytes, targets: list[Target], *, max_pages: int = 10) -> tuple[list[Box], list[str]]:
     doc = pdfium.PdfDocument(data)
     boxes, missing = [], []
@@ -78,6 +86,7 @@ def pdf_boxes(data: bytes, targets: list[Target], *, max_pages: int = 10) -> tup
 
 
 def _find(pages, cand: str, t: Target) -> Box | None:
+    # shortcut: 점 없는 대문자 라벨(NO OF PKGS 등)에 먼저 걸릴 수 있음, 실서류에서 보이면 라벨 인접 검사로
     whole = cand[0].isalnum() and cand[-1].isalnum()
     for i, page, tp in pages:
         s = tp.search(cand, match_case=t.exact, match_whole_word=whole)
@@ -117,6 +126,15 @@ def xlsx_sheets(data: bytes, *, max_rows: int = 200, max_cols: int = 30) -> list
         return [Sheet(ws.title, [["" if c is None else str(c) for c in row]
                                  for row in ws.iter_rows(max_row=max_rows, max_col=max_cols, values_only=True)])
                 for ws in wb]
+    finally:
+        wb.close()
+
+
+def xlsx_clipped(data: bytes, *, max_rows: int = 200, max_cols: int = 30) -> list[str]:
+    """보이는 범위(앞 200행×30열)를 넘는 시트 이름들."""
+    wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    try:
+        return [ws.title for ws in wb if (ws.max_row or 0) > max_rows or (ws.max_column or 0) > max_cols]
     finally:
         wb.close()
 

@@ -182,6 +182,11 @@ def show_original(vno: int) -> None:
         st.warning("원본 파일을 표시하지 못했습니다. 추출 텍스트 탭에서 확인하세요")
         return
     components.html(page, height=760, scrolling=True)
+    if fmt == "pdf" and (n := original.pdf_page_count(data)) > 10:
+        st.caption(f"앞 10쪽만 표시(전체 {n}쪽)")
+    if fmt == "xlsx":
+        for name in original.xlsx_clipped(data):
+            st.caption(f"시트 '{ui.md_escape(name)}'는 앞 200행×30열만 표시")
     if missing:
         names = {t.key: t.label for t in tgts}
         st.caption("원본에서 위치를 찾지 못함: " + ", ".join(ui.md_escape(names[k]) for k in missing))

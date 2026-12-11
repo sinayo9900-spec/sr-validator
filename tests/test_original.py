@@ -196,3 +196,17 @@ def test_exact_skips_uppercase_labels():
     c.save()
     boxes, _ = pdf_boxes(b.getvalue(), t)
     assert boxes[0].y0 > 0.2
+
+
+def test_pdf_page_count_and_clipped_sheets():
+    import openpyxl
+    from sr_validator.original import pdf_page_count, xlsx_clipped
+    assert pdf_page_count(pdf_of(*["p%02d" % i for i in range(12)])) == 12
+    wb = openpyxl.Workbook()
+    wb.active.title = "Big"
+    wb.active.cell(row=201, column=1, value="x")
+    wb.create_sheet("Wide").cell(row=1, column=31, value="y")
+    wb.create_sheet("Small").cell(row=1, column=1, value="z")
+    b = io.BytesIO()
+    wb.save(b)
+    assert xlsx_clipped(b.getvalue()) == ["Big", "Wide"]
