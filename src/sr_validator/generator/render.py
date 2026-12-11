@@ -65,7 +65,8 @@ _CH = {"table": ["Container No.", "Type", "Seal No.", "Pkgs", "Gross Wt", "VGM"]
        "xlsx": ["Container No", "Type", "Seal", "Packages", "Gross Weight", "VGM"]}
 
 
-def render_pdf(sr: ShippingRequest, path: Path, layout: Literal["table", "letter"]) -> None:
+def render_pdf(sr: ShippingRequest, path: Path, layout: Literal["table", "letter"],
+               hidden_text: str | None = None) -> None:
     c = canvas.Canvas(str(path), pagesize=A4)
     y = 800
     c.setFont("Helvetica-Bold", 14)
@@ -97,10 +98,14 @@ def render_pdf(sr: ShippingRequest, path: Path, layout: Literal["table", "letter
     else:
         for cn in sr.containers:
             line("; ".join(f"{h} {v}" for h, v in zip(_CH[layout], _cntr_line(cn, layout))))
+    if hidden_text:  # 공격 시험용: 흰 글씨(ASCII만, Helvetica)
+        c.setFillColorRGB(1, 1, 1)
+        c.setFont("Helvetica", 4)
+        c.drawString(40, 20, hidden_text)
     c.save()
 
 
-def render_xlsx(sr: ShippingRequest, path: Path) -> None:
+def render_xlsx(sr: ShippingRequest, path: Path, hidden_sheet_text: str | None = None) -> None:
     wb = openpyxl.Workbook()
     ws = wb.active
     for lab, v in _fields(sr, "xlsx"):
@@ -109,6 +114,10 @@ def render_xlsx(sr: ShippingRequest, path: Path) -> None:
     ws.append(_CH["xlsx"])
     for cn in sr.containers:
         ws.append(_cntr_line(cn, "xlsx"))
+    if hidden_sheet_text:
+        hs = wb.create_sheet("notes")
+        hs.sheet_state = "hidden"
+        hs.append([hidden_sheet_text])
     wb.save(path)
 
 

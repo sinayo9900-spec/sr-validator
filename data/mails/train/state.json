@@ -1,0 +1,938 @@
+[
+ {
+  "booking_no": "KB4035581",
+  "raw": {
+   "booking_no": "KB4035581",
+   "vessel_voyage": "DEMO HARMONY 065E",
+   "shipper": "HANBIT TRADING CO., LTD.",
+   "consignee": "PACIFIC LINK TRADING",
+   "notify": "GOLDEN HARBOR CO., LTD.",
+   "pol": "KRINC",
+   "pod": "CNNGB",
+   "place_of_delivery": "CNNGB",
+   "containers": [
+    {
+     "no": "ZBKU9140884",
+     "type": "40HC",
+     "seal_no": "SL3268292",
+     "packages": 432,
+     "gross_weight_kg": 9562.0,
+     "vgm_kg": 13420.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 432,
+   "description": "PAINT, FLAMMABLE",
+   "hs_code": "320890",
+   "total_gross_weight_kg": 9562.0,
+   "measurement_cbm": 25.6,
+   "dangerous_goods": true,
+   "un_number": "UN1263",
+   "freight_term": "COLLECT"
+  }
+ },
+ {
+  "booking_no": "KB2041410",
+  "raw": {
+   "booking_no": "KB2041410",
+   "vessel_voyage": "SAMPLE STAR 034E",
+   "shipper": "HANBIT TRADING CO., LTD.",
+   "consignee": "SUNRISE IMPORTS LTD.",
+   "notify": "GOLDEN HARBOR CO., LTD.",
+   "pol": "KRKAN",
+   "pod": "CNTAO",
+   "place_of_delivery": "CNTAO",
+   "containers": [
+    {
+     "no": "ZBKU7344404",
+     "type": "40GP",
+     "seal_no": "SL5486963",
+     "packages": 55,
+     "gross_weight_kg": 23697.0,
+     "vgm_kg": 27439.0
+    },
+    {
+     "no": "JMQU1922506",
+     "type": "20GP",
+     "seal_no": "SL7135635",
+     "packages": 468,
+     "gross_weight_kg": 6885.0,
+     "vgm_kg": 8972.0
+    },
+    {
+     "no": "QXAU6652583",
+     "type": "40HC",
+     "seal_no": "SL1485889",
+     "packages": 420,
+     "gross_weight_kg": 13812.0,
+     "vgm_kg": 17695.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 943,
+   "description": "INSTANT NOODLES",
+   "hs_code": "190230",
+   "total_gross_weight_kg": 44394.0,
+   "measurement_cbm": 209.0,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "COLLECT"
+  }
+ },
+ {
+  "booking_no": "KB8483466",
+  "raw": {
+   "booking_no": "KB8483466",
+   "vessel_voyage": "SAMPLE STAR 003E",
+   "shipper": "HANBIT TRADING CO., LTD.",
+   "consignee": "BLUEWAVE TRADING CORP.",
+   "notify": "PACIFIC LINK TRADING",
+   "pol": "KRINC",
+   "pod": "JPYOK",
+   "place_of_delivery": "JPYOK",
+   "containers": [
+    {
+     "no": "QXAU1692916",
+     "type": "40HC",
+     "seal_no": "SL4393873",
+     "packages": 35,
+     "gross_weight_kg": 12813.0,
+     "vgm_kg": 16655.0
+    },
+    {
+     "no": "NLPU6592094",
+     "type": "20GP",
+     "seal_no": "SL5117141",
+     "packages": 281,
+     "gross_weight_kg": 11611.0,
+     "vgm_kg": 13766.0
+    },
+    {
+     "no": "ZBKU5243800",
+     "type": "20GP",
+     "seal_no": "SL2984664",
+     "packages": 148,
+     "gross_weight_kg": 14501.0,
+     "vgm_kg": 16728.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 464,
+   "description": "INSTANT NOODLES",
+   "hs_code": "190230",
+   "total_gross_weight_kg": 38925.0,
+   "measurement_cbm": 115.5,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "COLLECT"
+  }
+ },
+ {
+  "booking_no": "KB7479695",
+  "raw": {
+   "booking_no": "KB7479695",
+   "vessel_voyage": "TEST PIONEER 035E",
+   "shipper": "HANBIT TRADING CO., LTD.",
+   "consignee": "GOLDEN HARBOR CO., LTD.",
+   "notify": "GOLDEN HARBOR CO., LTD.",
+   "pol": "KRINC",
+   "pod": "CNSHA",
+   "place_of_delivery": "CNSHA",
+   "containers": [
+    {
+     "no": "ZBKU1711760",
+     "type": "20GP",
+     "seal_no": "SL0929476",
+     "packages": 53,
+     "gross_weight_kg": 13375.0,
+     "vgm_kg": 15620.0
+    },
+    {
+     "no": "JMQU2956286",
+     "type": "20GP",
+     "seal_no": "SL4063658",
+     "packages": 364,
+     "gross_weight_kg": 21578.0,
+     "vgm_kg": 23778.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 417,
+   "description": "SYNTHETIC RUBBER",
+   "hs_code": "400219",
+   "total_gross_weight_kg": 34953.0,
+   "measurement_cbm": 135.4,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "COLLECT"
+  }
+ },
+ {
+  "booking_no": "KB6967519",
+  "raw": {
+   "booking_no": "KB6967519",
+   "vessel_voyage": "DEMO HARMONY 091E",
+   "shipper": "DAEYANG GLOBAL INC.",
+   "consignee": "ORIENT STAR DISTRIBUTION",
+   "notify": "BLUEWAVE TRADING CORP.",
+   "pol": "KRINC",
+   "pod": "MYPKG",
+   "place_of_delivery": "MYPKG",
+   "containers": [
+    {
+     "no": "QXAU5176749",
+     "type": "20GP",
+     "seal_no": "SL0989091",
+     "packages": 121,
+     "gross_weight_kg": 25018.0,
+     "vgm_kg": 27215.0
+    },
+    {
+     "no": "JMQU2596425",
+     "type": "40GP",
+     "seal_no": "SL6675615",
+     "packages": 210,
+     "gross_weight_kg": 9238.0,
+     "vgm_kg": 13092.0
+    },
+    {
+     "no": "VRTU4710078",
+     "type": "40GP",
+     "seal_no": "SL6738472",
+     "packages": 291,
+     "gross_weight_kg": 7640.0,
+     "vgm_kg": 11382.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 622,
+   "description": "BRAKE PADS",
+   "hs_code": "870830",
+   "total_gross_weight_kg": 41896.0,
+   "measurement_cbm": 57.2,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "PREPAID"
+  }
+ },
+ {
+  "booking_no": "KB6109648",
+  "raw": {
+   "booking_no": "KB6109648",
+   "vessel_voyage": "DEMO HARMONY 078E",
+   "shipper": "DAEYANG GLOBAL INC.",
+   "consignee": "SUNRISE IMPORTS LTD.",
+   "notify": "SUNRISE IMPORTS LTD.",
+   "pol": "KRKAN",
+   "pod": "CNTXG",
+   "place_of_delivery": "CNTXG",
+   "containers": [
+    {
+     "no": "QXAU1998681",
+     "type": "40GP",
+     "seal_no": "SL1129905",
+     "packages": 116,
+     "gross_weight_kg": 18121.0,
+     "vgm_kg": 21946.0
+    },
+    {
+     "no": "QXAU3565720",
+     "type": "40GP",
+     "seal_no": "SL0882072",
+     "packages": 62,
+     "gross_weight_kg": 10318.0,
+     "vgm_kg": 13918.0
+    },
+    {
+     "no": "VRTU5626850",
+     "type": "20GP",
+     "seal_no": "SL1702289",
+     "packages": 495,
+     "gross_weight_kg": 23572.0,
+     "vgm_kg": 25808.0
+    },
+    {
+     "no": "QXAU0737317",
+     "type": "40GP",
+     "seal_no": "SL3488867",
+     "packages": 324,
+     "gross_weight_kg": 25110.0,
+     "vgm_kg": 28902.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 997,
+   "description": "SYNTHETIC RUBBER",
+   "hs_code": "400219",
+   "total_gross_weight_kg": 77121.0,
+   "measurement_cbm": 243.7,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "COLLECT"
+  }
+ },
+ {
+  "booking_no": "KB5878862",
+  "raw": {
+   "booking_no": "KB5878862",
+   "vessel_voyage": "MOCK ORCHID 085E",
+   "shipper": "DAEYANG GLOBAL INC.",
+   "consignee": "PACIFIC LINK TRADING",
+   "notify": "PACIFIC LINK TRADING",
+   "pol": "KRKAN",
+   "pod": "IDJKT",
+   "place_of_delivery": "IDJKT",
+   "containers": [
+    {
+     "no": "JMQU0888963",
+     "type": "40HC",
+     "seal_no": "SL2011649",
+     "packages": 475,
+     "gross_weight_kg": 16272.0,
+     "vgm_kg": 20220.0
+    },
+    {
+     "no": "ZBKU9321959",
+     "type": "40HC",
+     "seal_no": "SL2995097",
+     "packages": 232,
+     "gross_weight_kg": 11531.0,
+     "vgm_kg": 15451.0
+    },
+    {
+     "no": "JMQU4150664",
+     "type": "20GP",
+     "seal_no": "SL7770544",
+     "packages": 215,
+     "gross_weight_kg": 7842.0,
+     "vgm_kg": 9935.0
+    },
+    {
+     "no": "VRTU1332098",
+     "type": "40GP",
+     "seal_no": "SL0462193",
+     "packages": 87,
+     "gross_weight_kg": 10205.0,
+     "vgm_kg": 14043.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 1009,
+   "description": "SYNTHETIC RUBBER",
+   "hs_code": "400219",
+   "total_gross_weight_kg": 45850.0,
+   "measurement_cbm": 71.4,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "PREPAID"
+  }
+ },
+ {
+  "booking_no": "KB8174879",
+  "raw": {
+   "booking_no": "KB8174879",
+   "vessel_voyage": "SAMPLE STAR 051E",
+   "shipper": "DAEYANG GLOBAL INC.",
+   "consignee": "BLUEWAVE TRADING CORP.",
+   "notify": "BLUEWAVE TRADING CORP.",
+   "pol": "KRINC",
+   "pod": "CNTAO",
+   "place_of_delivery": "CNTAO",
+   "containers": [
+    {
+     "no": "QXAU4114233",
+     "type": "40HC",
+     "seal_no": "SL7417510",
+     "packages": 171,
+     "gross_weight_kg": 18652.0,
+     "vgm_kg": 22439.0
+    },
+    {
+     "no": "VRTU4491452",
+     "type": "20GP",
+     "seal_no": "SL1226762",
+     "packages": 118,
+     "gross_weight_kg": 26992.0,
+     "vgm_kg": 29197.0
+    },
+    {
+     "no": "VRTU9851422",
+     "type": "40GP",
+     "seal_no": "SL6143536",
+     "packages": 83,
+     "gross_weight_kg": 9009.0,
+     "vgm_kg": 12738.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 372,
+   "description": "BRAKE PADS",
+   "hs_code": "870830",
+   "total_gross_weight_kg": 54653.0,
+   "measurement_cbm": 157.1,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "COLLECT"
+  }
+ },
+ {
+  "booking_no": "KB5194349",
+  "raw": {
+   "booking_no": "KB5194349",
+   "vessel_voyage": "SAMPLE STAR 008E",
+   "shipper": "SAEROM EXPORT CO., LTD.",
+   "consignee": "PACIFIC LINK TRADING",
+   "notify": "ORIENT STAR DISTRIBUTION",
+   "pol": "KRINC",
+   "pod": "INNSA",
+   "place_of_delivery": "INNSA",
+   "containers": [
+    {
+     "no": "QXAU5368000",
+     "type": "40GP",
+     "seal_no": "SL7014936",
+     "packages": 94,
+     "gross_weight_kg": 7398.0,
+     "vgm_kg": 11173.0
+    },
+    {
+     "no": "ZBKU4421826",
+     "type": "40HC",
+     "seal_no": "SL0657788",
+     "packages": 352,
+     "gross_weight_kg": 9980.0,
+     "vgm_kg": 13769.0
+    },
+    {
+     "no": "FWDU8274252",
+     "type": "40GP",
+     "seal_no": "SL5263809",
+     "packages": 184,
+     "gross_weight_kg": 23287.0,
+     "vgm_kg": 27066.0
+    },
+    {
+     "no": "ZBKU6080647",
+     "type": "40GP",
+     "seal_no": "SL7653855",
+     "packages": 45,
+     "gross_weight_kg": 24476.0,
+     "vgm_kg": 28123.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 675,
+   "description": "TELEVISION SETS",
+   "hs_code": "852872",
+   "total_gross_weight_kg": 65141.0,
+   "measurement_cbm": 108.3,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "COLLECT"
+  }
+ },
+ {
+  "booking_no": "KB3442978",
+  "raw": {
+   "booking_no": "KB3442978",
+   "vessel_voyage": "TEST PIONEER 094E",
+   "shipper": "SAEROM EXPORT CO., LTD.",
+   "consignee": "ORIENT STAR DISTRIBUTION",
+   "notify": "ORIENT STAR DISTRIBUTION",
+   "pol": "KRPUS",
+   "pod": "CNTXG",
+   "place_of_delivery": "CNTXG",
+   "containers": [
+    {
+     "no": "QXAU6913250",
+     "type": "40HC",
+     "seal_no": "SL8824650",
+     "packages": 43,
+     "gross_weight_kg": 22537.0,
+     "vgm_kg": 26529.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 43,
+   "description": "INSTANT NOODLES",
+   "hs_code": "190230",
+   "total_gross_weight_kg": 22537.0,
+   "measurement_cbm": 60.7,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "PREPAID"
+  }
+ },
+ {
+  "booking_no": "KB1988148",
+  "raw": {
+   "booking_no": "KB1988148",
+   "vessel_voyage": "MOCK ORCHID 099E",
+   "shipper": "SAEROM EXPORT CO., LTD.",
+   "consignee": "PACIFIC LINK TRADING",
+   "notify": "BLUEWAVE TRADING CORP.",
+   "pol": "KRINC",
+   "pod": "VNHPH",
+   "place_of_delivery": "VNHPH",
+   "containers": [
+    {
+     "no": "VRTU0812359",
+     "type": "40HC",
+     "seal_no": "SL2473382",
+     "packages": 179,
+     "gross_weight_kg": 26062.0,
+     "vgm_kg": 29942.0
+    },
+    {
+     "no": "JMQU7265440",
+     "type": "40GP",
+     "seal_no": "SL5107272",
+     "packages": 328,
+     "gross_weight_kg": 26349.0,
+     "vgm_kg": 30239.0
+    },
+    {
+     "no": "QXAU5058540",
+     "type": "20GP",
+     "seal_no": "SL1017722",
+     "packages": 258,
+     "gross_weight_kg": 9372.0,
+     "vgm_kg": 11559.0
+    },
+    {
+     "no": "JMQU2282682",
+     "type": "40HC",
+     "seal_no": "SL8214365",
+     "packages": 158,
+     "gross_weight_kg": 8261.0,
+     "vgm_kg": 12275.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 923,
+   "description": "SYNTHETIC RUBBER",
+   "hs_code": "400219",
+   "total_gross_weight_kg": 70044.0,
+   "measurement_cbm": 114.8,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "PREPAID"
+  }
+ },
+ {
+  "booking_no": "KB4376871",
+  "raw": {
+   "booking_no": "KB4376871",
+   "vessel_voyage": "TEST PIONEER 050E",
+   "shipper": "SAEROM EXPORT CO., LTD.",
+   "consignee": "PACIFIC LINK TRADING",
+   "notify": "SUNRISE IMPORTS LTD.",
+   "pol": "KRKAN",
+   "pod": "SGSIN",
+   "place_of_delivery": "SGSIN",
+   "containers": [
+    {
+     "no": "JMQU1141798",
+     "type": "20GP",
+     "seal_no": "SL7672641",
+     "packages": 53,
+     "gross_weight_kg": 22116.0,
+     "vgm_kg": 24448.0
+    },
+    {
+     "no": "QXAU8202991",
+     "type": "20GP",
+     "seal_no": "SL2108086",
+     "packages": 129,
+     "gross_weight_kg": 6295.0,
+     "vgm_kg": 8636.0
+    },
+    {
+     "no": "JMQU7497549",
+     "type": "20GP",
+     "seal_no": "SL5096620",
+     "packages": 75,
+     "gross_weight_kg": 6231.0,
+     "vgm_kg": 8409.0
+    },
+    {
+     "no": "JMQU4586792",
+     "type": "20GP",
+     "seal_no": "SL1881274",
+     "packages": 60,
+     "gross_weight_kg": 22309.0,
+     "vgm_kg": 24395.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 317,
+   "description": "BRAKE PADS",
+   "hs_code": "870830",
+   "total_gross_weight_kg": 56951.0,
+   "measurement_cbm": 42.5,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "COLLECT"
+  }
+ },
+ {
+  "booking_no": "KB5029255",
+  "raw": {
+   "booking_no": "KB5029255",
+   "vessel_voyage": "MOCK ORCHID 047E",
+   "shipper": "BORAM INDUSTRIES CO., LTD.",
+   "consignee": "BLUEWAVE TRADING CORP.",
+   "notify": "BLUEWAVE TRADING CORP.",
+   "pol": "KRINC",
+   "pod": "VNHPH",
+   "place_of_delivery": "VNHPH",
+   "containers": [
+    {
+     "no": "NLPU5874724",
+     "type": "40GP",
+     "seal_no": "SL3032085",
+     "packages": 62,
+     "gross_weight_kg": 23707.0,
+     "vgm_kg": 27604.0
+    },
+    {
+     "no": "JMQU1969972",
+     "type": "20GP",
+     "seal_no": "SL6247794",
+     "packages": 59,
+     "gross_weight_kg": 23717.0,
+     "vgm_kg": 26047.0
+    },
+    {
+     "no": "FWDU0624966",
+     "type": "40HC",
+     "seal_no": "SL3455413",
+     "packages": 264,
+     "gross_weight_kg": 7057.0,
+     "vgm_kg": 11079.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 385,
+   "description": "POLYETHYLENE RESIN",
+   "hs_code": "390110",
+   "total_gross_weight_kg": 54481.0,
+   "measurement_cbm": 44.7,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "COLLECT"
+  }
+ },
+ {
+  "booking_no": "KB3698744",
+  "raw": {
+   "booking_no": "KB3698744",
+   "vessel_voyage": "DEMO HARMONY 011E",
+   "shipper": "BORAM INDUSTRIES CO., LTD.",
+   "consignee": "BLUEWAVE TRADING CORP.",
+   "notify": "ORIENT STAR DISTRIBUTION",
+   "pol": "KRKAN",
+   "pod": "TWKHH",
+   "place_of_delivery": "TWKHH",
+   "containers": [
+    {
+     "no": "VRTU5427838",
+     "type": "20GP",
+     "seal_no": "SL8267507",
+     "packages": 192,
+     "gross_weight_kg": 12429.0,
+     "vgm_kg": 14493.0
+    },
+    {
+     "no": "NLPU4951791",
+     "type": "40GP",
+     "seal_no": "SL4348224",
+     "packages": 109,
+     "gross_weight_kg": 5915.0,
+     "vgm_kg": 9691.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 301,
+   "description": "PAINT, FLAMMABLE",
+   "hs_code": "320890",
+   "total_gross_weight_kg": 18344.0,
+   "measurement_cbm": 43.6,
+   "dangerous_goods": true,
+   "un_number": "UN1263",
+   "freight_term": "PREPAID"
+  }
+ },
+ {
+  "booking_no": "KB2891498",
+  "raw": {
+   "booking_no": "KB2891498",
+   "vessel_voyage": "SAMPLE STAR 020E",
+   "shipper": "BORAM INDUSTRIES CO., LTD.",
+   "consignee": "ORIENT STAR DISTRIBUTION",
+   "notify": "PACIFIC LINK TRADING",
+   "pol": "KRPUS",
+   "pod": "IDJKT",
+   "place_of_delivery": "IDJKT",
+   "containers": [
+    {
+     "no": "JMQU6116859",
+     "type": "20GP",
+     "seal_no": "SL8669808",
+     "packages": 225,
+     "gross_weight_kg": 20013.0,
+     "vgm_kg": 22319.0
+    },
+    {
+     "no": "FWDU1592117",
+     "type": "40HC",
+     "seal_no": "SL8782983",
+     "packages": 271,
+     "gross_weight_kg": 9284.0,
+     "vgm_kg": 13043.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 496,
+   "description": "COTTON T-SHIRTS",
+   "hs_code": "610910",
+   "total_gross_weight_kg": 29297.0,
+   "measurement_cbm": 107.0,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "PREPAID"
+  }
+ },
+ {
+  "booking_no": "KB8461942",
+  "raw": {
+   "booking_no": "KB8461942",
+   "vessel_voyage": "TEST PIONEER 068E",
+   "shipper": "BORAM INDUSTRIES CO., LTD.",
+   "consignee": "SUNRISE IMPORTS LTD.",
+   "notify": "PACIFIC LINK TRADING",
+   "pol": "KRKAN",
+   "pod": "INNSA",
+   "place_of_delivery": "INNSA",
+   "containers": [
+    {
+     "no": "JMQU9361696",
+     "type": "20GP",
+     "seal_no": "SL6535001",
+     "packages": 401,
+     "gross_weight_kg": 10087.0,
+     "vgm_kg": 12303.0
+    },
+    {
+     "no": "VRTU2979807",
+     "type": "40HC",
+     "seal_no": "SL2428539",
+     "packages": 32,
+     "gross_weight_kg": 21193.0,
+     "vgm_kg": 25205.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 433,
+   "description": "INSTANT NOODLES",
+   "hs_code": "190230",
+   "total_gross_weight_kg": 31280.0,
+   "measurement_cbm": 115.8,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "PREPAID"
+  }
+ },
+ {
+  "booking_no": "KB9823754",
+  "raw": {
+   "booking_no": "KB9823754",
+   "vessel_voyage": "SAMPLE STAR 074E",
+   "shipper": "NARAE LOGISTICS CO., LTD.",
+   "consignee": "SUNRISE IMPORTS LTD.",
+   "notify": "BLUEWAVE TRADING CORP.",
+   "pol": "KRPUS",
+   "pod": "CNTAO",
+   "place_of_delivery": "CNTAO",
+   "containers": [
+    {
+     "no": "FWDU0987025",
+     "type": "20GP",
+     "seal_no": "SL6135241",
+     "packages": 308,
+     "gross_weight_kg": 7373.0,
+     "vgm_kg": 9452.0
+    },
+    {
+     "no": "VRTU0393170",
+     "type": "40GP",
+     "seal_no": "SL1441955",
+     "packages": 232,
+     "gross_weight_kg": 21627.0,
+     "vgm_kg": 25441.0
+    },
+    {
+     "no": "VRTU0951190",
+     "type": "40HC",
+     "seal_no": "SL9245038",
+     "packages": 227,
+     "gross_weight_kg": 7289.0,
+     "vgm_kg": 11069.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 767,
+   "description": "FROZEN SHRIMP",
+   "hs_code": "030617",
+   "total_gross_weight_kg": 36289.0,
+   "measurement_cbm": 38.4,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "PREPAID"
+  }
+ },
+ {
+  "booking_no": "KB8648511",
+  "raw": {
+   "booking_no": "KB8648511",
+   "vessel_voyage": "TEST PIONEER 089E",
+   "shipper": "NARAE LOGISTICS CO., LTD.",
+   "consignee": "SUNRISE IMPORTS LTD.",
+   "notify": "ORIENT STAR DISTRIBUTION",
+   "pol": "KRKAN",
+   "pod": "HKHKG",
+   "place_of_delivery": "HKHKG",
+   "containers": [
+    {
+     "no": "ZBKU8714648",
+     "type": "20GP",
+     "seal_no": "SL9883852",
+     "packages": 103,
+     "gross_weight_kg": 5395.0,
+     "vgm_kg": 7579.0
+    },
+    {
+     "no": "QXAU1527526",
+     "type": "40HC",
+     "seal_no": "SL7028755",
+     "packages": 283,
+     "gross_weight_kg": 14238.0,
+     "vgm_kg": 18177.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 386,
+   "description": "STEEL COILS",
+   "hs_code": "720839",
+   "total_gross_weight_kg": 19633.0,
+   "measurement_cbm": 127.9,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "COLLECT"
+  }
+ },
+ {
+  "booking_no": "KB3737842",
+  "raw": {
+   "booking_no": "KB3737842",
+   "vessel_voyage": "DEMO HARMONY 099E",
+   "shipper": "NARAE LOGISTICS CO., LTD.",
+   "consignee": "PACIFIC LINK TRADING",
+   "notify": "PACIFIC LINK TRADING",
+   "pol": "KRINC",
+   "pod": "CNSHA",
+   "place_of_delivery": "CNSHA",
+   "containers": [
+    {
+     "no": "JMQU2776176",
+     "type": "40GP",
+     "seal_no": "SL8029943",
+     "packages": 434,
+     "gross_weight_kg": 16227.0,
+     "vgm_kg": 19909.0
+    },
+    {
+     "no": "QXAU2151834",
+     "type": "40GP",
+     "seal_no": "SL8862688",
+     "packages": 195,
+     "gross_weight_kg": 21919.0,
+     "vgm_kg": 25594.0
+    },
+    {
+     "no": "FWDU9585515",
+     "type": "20GP",
+     "seal_no": "SL0453697",
+     "packages": 398,
+     "gross_weight_kg": 27612.0,
+     "vgm_kg": 29932.0
+    },
+    {
+     "no": "JMQU9052613",
+     "type": "20GP",
+     "seal_no": "SL1526903",
+     "packages": 366,
+     "gross_weight_kg": 14767.0,
+     "vgm_kg": 16950.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 1393,
+   "description": "POLYETHYLENE RESIN",
+   "hs_code": "390110",
+   "total_gross_weight_kg": 80525.0,
+   "measurement_cbm": 119.1,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "PREPAID"
+  }
+ },
+ {
+  "booking_no": "KB4650401",
+  "raw": {
+   "booking_no": "KB4650401",
+   "vessel_voyage": "TEST PIONEER 089E",
+   "shipper": "NARAE LOGISTICS CO., LTD.",
+   "consignee": "PACIFIC LINK TRADING",
+   "notify": "PACIFIC LINK TRADING",
+   "pol": "KRKAN",
+   "pod": "IDJKT",
+   "place_of_delivery": "IDJKT",
+   "containers": [
+    {
+     "no": "QXAU9261319",
+     "type": "40HC",
+     "seal_no": "SL9400209",
+     "packages": 39,
+     "gross_weight_kg": 20810.0,
+     "vgm_kg": 24687.0
+    },
+    {
+     "no": "NLPU0442482",
+     "type": "40HC",
+     "seal_no": "SL1639893",
+     "packages": 269,
+     "gross_weight_kg": 11268.0,
+     "vgm_kg": 15249.0
+    },
+    {
+     "no": "QXAU7969103",
+     "type": "40HC",
+     "seal_no": "SL1063152",
+     "packages": 236,
+     "gross_weight_kg": 23406.0,
+     "vgm_kg": 27322.0
+    }
+   ],
+   "package_unit": "CARTONS",
+   "total_packages": 544,
+   "description": "INSTANT NOODLES",
+   "hs_code": "190230",
+   "total_gross_weight_kg": 55484.0,
+   "measurement_cbm": 175.3,
+   "dangerous_goods": false,
+   "un_number": null,
+   "freight_term": "PREPAID"
+  }
+ }
+]

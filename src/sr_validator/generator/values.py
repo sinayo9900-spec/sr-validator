@@ -1,4 +1,5 @@
 import random
+import re
 from datetime import datetime, timedelta
 
 from sr_validator.iso6346 import check_digit
@@ -6,6 +7,7 @@ from sr_validator.reference import COMMODITIES, MAX_PAYLOAD_KG, PORTS, TARE_KG
 from sr_validator.schema import Booking, Container, ShippingRequest
 
 # 가상 소유자 코드(실존 선사 코드 회피). 부킹번호 형식: KB + 숫자 7자리
+BOOKING_RE = re.compile(r"KB\d{7}")
 OWNER_PREFIXES = ["QXAU", "VRTU", "NLPU", "ZBKU", "FWDU", "JMQU"]
 SHIPPERS = ["HANBIT TRADING CO., LTD.", "DAEYANG GLOBAL INC.", "SAEROM EXPORT CO., LTD.",
             "BORAM INDUSTRIES CO., LTD.", "NARAE LOGISTICS CO., LTD."]
