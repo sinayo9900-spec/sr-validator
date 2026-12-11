@@ -105,3 +105,27 @@ def test_prompt_cwd_which_and_cost(monkeypatch):
 def test_safe_flags_pinned():
     assert SAFE_FLAGS == ["-p", "--output-format", "json", "--tools", "", "--strict-mcp-config",
                           "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"]
+
+
+def _capture():
+    calls = []
+
+    def r(argv, **k):
+        calls.append(argv)
+        return CompletedProcess(argv, 0, stdout=ok('{"booking_no":"A"}'), stderr="")
+    return calls, r
+
+
+def test_system_prompt_passed():
+    calls, r = _capture()
+    run_claude("x", runner=r, system_prompt="S")
+    run_claude("x", runner=r)
+    a = calls[0]
+    assert a[1:1 + len(SAFE_FLAGS)] == SAFE_FLAGS and a[a.index("--system-prompt") + 1] == "S"
+    assert "--system-prompt" not in calls[1]
+
+
+def test_extract_uses_safe_flags():
+    calls, r = _capture()
+    extract_with_claude("t", runner=r)
+    assert calls[0][1:] == SAFE_FLAGS

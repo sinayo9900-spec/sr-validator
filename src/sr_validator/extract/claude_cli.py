@@ -27,13 +27,14 @@ class ExtractionResult:
     seconds: float
 
 
-def run_claude(prompt: str, runner=subprocess.run, timeout: int = 120) -> dict:
+def run_claude(prompt: str, runner=subprocess.run, timeout: int = 120,
+               system_prompt: str | None = None) -> dict:
     exe = shutil.which("claude")
     if exe is None:
         raise ExtractionError("Claude Code CLI를 찾을 수 없습니다. 설치·로그인을 확인하세요")
     cwd = tempfile.mkdtemp()
     try:
-        p = runner([exe, *SAFE_FLAGS], input=prompt, capture_output=True, text=True,
+        p = runner([exe, *SAFE_FLAGS, *(["--system-prompt", system_prompt] if system_prompt else [])], input=prompt, capture_output=True, text=True,
                    encoding="utf-8", errors="replace", timeout=timeout, cwd=cwd)
     except FileNotFoundError as e:
         raise ExtractionError("Claude Code CLI를 찾을 수 없습니다. 설치·로그인을 확인하세요") from e
