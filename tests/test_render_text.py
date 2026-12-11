@@ -27,10 +27,13 @@ def test_render_then_text_contains_key_values(fmt, tmp_path):
     assert sr.booking_no in t and sr.containers[0].no in t and sr.pod in t
 
 
-def test_labels_differ_between_layouts():
+def test_labels_differ_between_layouts(tmp_path):
     sr, _ = make_case(random.Random(3))
-    assert "Port of Loading" not in render.render_email(sr)
-    assert "POL:" in render.render_email(sr)
+    render.render_pdf(sr, tmp_path / "t.pdf", "table")
+    render.render_pdf(sr, tmp_path / "l.pdf", "letter")
+    t, l = file_to_text(tmp_path / "t.pdf"), file_to_text(tmp_path / "l.pdf")
+    assert "Port of Loading" in t and "Port of Loading" not in l
+    assert "Loading Port" in l and "Loading Port" not in t
 
 
 def test_unsupported(tmp_path):
@@ -56,12 +59,30 @@ def test_cli_writes_demo_set(tmp_path):
     assert len([f for f in tmp_path.iterdir() if f.suffix in (".pdf", ".xlsx", ".txt")]) == 4
 
 
-@pytest.mark.parametrize("kind", ["table", "letter", "email", "xlsx"])
-def test_weight_string_roundtrips(kind, tmp_path):
+@pytest.mark.parametrize("fmt", ["pdf-table", "pdf-letter", "xlsx", "email"])
+def test_weight_string_roundtrips(fmt, tmp_path):
+    import re
+
     from sr_validator.normalize import weight_kg
     sr, _ = make_case(random.Random(5))
-    s = render._val(sr, "total_gross_weight_kg", kind)
-    assert weight_kg(s) == pytest.approx(sr.total_gross_weight_kg)
-    p = tmp_path / "a.txt"
-    p.write_text(render.render_email(sr) if kind == "email" else s, encoding="utf-8")
-    assert s in file_to_text(p)
+    p = tmp_path / ("a.txt" if fmt == "email" else "a.xlsx" if fmt == "xlsx" else "a.pdf")
+    if fmt == "email":
+        p.write_text(render.render_email(sr), encoding="utf-8")
+    elif fmt == "xlsx":
+        render.render_xlsx(sr, p)
+    else:
+        render.render_pdf(sr, p, fmt.split("-")[1])
+    text = file_to_text(p)
+    m = re.search(r"[\d,.]+ (?:KGS|MT)", text)
+    assert m and weight_kg(m.group()) == pytest.approx(sr.total_gross_weight_kg)
+
+
+def test_garbage_pdf_and_cp949(tmp_path):
+    (tmp_path / "g.pdf").write_bytes(b"not a pdf")
+    with pytest.raises(UnsupportedFileError, match="PDF 파일을 읽을 수 없습니다"):
+        file_to_text(tmp_path / "g.pdf")
+    (tmp_path / "k.txt").write_bytes("한글 booking".encode("cp949"))
+    assert "한글" in file_to_text(tmp_path / "k.txt")
+    (tmp_path / "b.txt").write_bytes(b"\xff\xfe\x00\x81")
+    with pytest.raises(UnsupportedFileError, match="텍스트 인코딩"):
+        file_to_text(tmp_path / "b.txt")

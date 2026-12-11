@@ -43,4 +43,5 @@ def main() -> None:
         "".join(json.dumps(t, ensure_ascii=False) + "\n" for t in truth), encoding="utf-8")
 
 
-main()
+if __name__ == "__main__":
+    main()
