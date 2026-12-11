@@ -1,6 +1,7 @@
 """메일 처리와 승인. 에이전트는 제안만 저장하고, 쓰기는 승인한 사람 이름으로 기존 workflow 함수가 한다."""
 import base64
 import logging
+import re
 import sqlite3
 from datetime import datetime
 
@@ -111,11 +112,26 @@ def process_mail(conn, mail_id: int, bookings, runner, extractor, config: AgentC
     return res
 
 
-def _same(a, b) -> bool:
+def _num(x):
+    """숫자로 볼 수 있으면 float. 앞자리 0이 있는 문자열(우편번호·코드 030617)은 숫자로 보지 않는다."""
+    if isinstance(x, bool):
+        return None
+    if isinstance(x, (int, float)):
+        return float(x)
+    t = str(x).strip() if x is not None else ""
+    if re.fullmatch(r"0\d+", t.lstrip("+-")):
+        return None
     try:
-        return float(a) == float(b)
-    except (TypeError, ValueError):
-        return str("" if a is None else a).strip() == str("" if b is None else b).strip()
+        return float(t)
+    except ValueError:
+        return None
+
+
+def _same(a, b) -> bool:
+    na, nb = _num(a), _num(b)
+    if na is not None and nb is not None:
+        return na == nb
+    return str("" if a is None else a).strip() == str("" if b is None else b).strip()
 
 
 def _get(conn, pid):

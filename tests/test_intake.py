@@ -301,3 +301,11 @@ def test_numeric_old_value_compares_as_number(conn, tmp_path):
 def test_auto_reserved_variants(conn):
     with pytest.raises(ValueError, match="예약"):
         store.add_user(conn, " Auto ", "pw", "담당자", "x")
+
+
+def test_same_keeps_leading_zero_codes_apart():
+    from sr_validator.intake import _same
+    assert not _same("030617", "30617")
+    assert not _same("030617", 30617)
+    assert _same("12", 12.0) and _same(" 12.50 ", "12.5")
+    assert _same(None, "") and not _same(True, 1)
