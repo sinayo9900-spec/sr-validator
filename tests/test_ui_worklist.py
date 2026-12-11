@@ -132,3 +132,10 @@ def test_no_handover_without_other_editor(app, monkeypatch):
     monkeypatch.setattr(auth, "can", lambda role, action: action != "edit" and orig(role, action))
     at.run()
     assert not at.exception and not any((s.key or "").startswith("to_") for s in at.selectbox)
+
+
+def test_register_upload_rejects_over_10mb(app):
+    from sr_validator import ui_common, workflow as wf
+    from sr_validator.store import connect, find_user
+    with pytest.raises(ValueError, match=r"파일이 너무 큽니다\(10MB 이하\)"):
+        ui_common.register_upload(None, None, "a.txt", b"x" * (wf.MAX_FILE_BYTES + 1))

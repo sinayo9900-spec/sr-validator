@@ -107,7 +107,11 @@ def connect(path: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys=ON")
     create_schema(conn)
     if "file_bytes" not in [r["name"] for r in conn.execute("PRAGMA table_info(versions)")]:
-        conn.execute("ALTER TABLE versions ADD COLUMN file_bytes BLOB")  # 구 DB 이전: 기존 행 보존
+        try:
+            conn.execute("ALTER TABLE versions ADD COLUMN file_bytes BLOB")  # 구 DB 이전: 기존 행 보존
+        except sqlite3.OperationalError as e:
+            if "duplicate column name" not in str(e):  # 동시 접속이 먼저 추가한 경우만 무시
+                raise
     return conn
 
 
@@ -188,7 +192,7 @@ _VCOLS = ("id,case_id,version_no,filename,fmt,text,raw_json,extractor,cost_usd,s
 def get_version_file(conn, case_id: int, version_no: int) -> tuple[str, str, bytes] | None:
     r = conn.execute("SELECT filename,fmt,file_bytes FROM versions WHERE case_id=? AND version_no=?",
                      (case_id, version_no)).fetchone()
-    return (r["filename"], r["fmt"], r["file_bytes"]) if r and r["file_bytes"] is not None else None
+    return (r["filename"], r["fmt"], r["file_bytes"]) if r and r["file_bytes"] else None
 
 
 def _version_from_row(row) -> Version:

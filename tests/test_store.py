@@ -143,3 +143,8 @@ def test_connect_adds_file_bytes_column_to_old_db(tmp_path):
     assert "file_bytes" in [r["name"] for r in conn.execute("PRAGMA table_info(versions)")]
     assert conn.execute("SELECT filename FROM versions").fetchone()[0] == "a.txt"
     assert latest_version(conn, 1).filename == "a.txt"
+    names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='trigger'")}
+    assert {"history_no_update", "history_no_replace", "history_no_delete"} <= names
+    conn.close()
+    again = connect(p)
+    assert "file_bytes" in [r["name"] for r in again.execute("PRAGMA table_info(versions)")]

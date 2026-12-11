@@ -33,7 +33,7 @@ class Pending:
     extractor: str
     booking_no: str | None
     existing_case_id: int | None
-    file_bytes: bytes = b""
+    file_bytes: bytes | None = None
 
 
 @dataclass

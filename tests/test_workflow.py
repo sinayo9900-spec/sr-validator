@@ -325,3 +325,10 @@ def test_prepare_rejects_over_10mb_before_extractor(conn, users, tmp_path):
     with pytest.raises(ValueError, match=r"파일이 너무 큽니다\(10MB 이하\)"):
         wf.prepare_registration(f, users["damdang"], lambda t: calls.append(t), conn=conn)
     assert calls == []
+
+
+def test_commit_without_bytes_gives_no_file(conn, users, bookings):
+    from sr_validator.store import get_version_file
+    p = wf.Pending("a.txt", "txt", "t", ExtractionResult({"booking_no": "KB0001"}, None, 0), "x", "KB0001", None)
+    cid, v = wf.commit_registration(conn, p, users["damdang"], bookings, False, NOW)
+    assert get_version_file(conn, cid, v) is None
