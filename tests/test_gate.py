@@ -7,7 +7,7 @@ CLEAN = Signals([], None, [], [])
 
 
 def ident(level="verified"):
-    return Identity(level, "HANBIT", None, [])
+    return Identity(level, "HANBIT TRADING CO., LTD.", None, [])
 
 
 def facts(level="verified", sig=CLEAN, src="Please change GW to 12,000 KGS", seen=None, foreign=None, phones=None):
@@ -112,3 +112,95 @@ def test_auto_tiers():
 
 def test_mask_pii():
     assert mask_pii("call +82-10-9999-8888 or +82-2-555-0101", {"+82-2-555-0101"}) == "call *** or +82-2-555-0101"
+
+
+# --- fix round 1 ---
+def case(raw, prior=None, cid=None):
+    p = {"attachment_id": "a", "raw": raw, "booking_no": "KB1111111", "prior_raw": prior}
+    return ProposalDraft("case", cid, 1 if cid else None, p)
+
+
+PRIOR = {"shipper": "HANBIT TRADING CO., LTD.", "consignee": "SUNRISE IMPORTS LTD.", "hs_code": "1234.56"}
+
+
+def test_new_version_sensitive_change_is_tier3():
+    r = evaluate(case({**PRIOR, "consignee": "EVIL LTD."}, PRIOR, 5), facts())
+    assert (r.tier, r.needs_phone, r.allowed) == (3, True, True)
+    assert not evaluate(case({**PRIOR, "consignee": "EVIL LTD."}, PRIOR, 5), facts("lookalike")).allowed
+
+
+def test_new_version_nonsensitive_and_same():
+    assert evaluate(case({**PRIOR, "hs_code": "9999.99"}, PRIOR, 5), facts()).tier == 2
+    r = evaluate(case({**PRIOR, "consignee": "sunrise  imports ltd."}, PRIOR, 5), facts())
+    assert r.tier == 1 and not r.needs_phone
+
+
+def test_new_case_shipper_mismatch_flagged():
+    r = evaluate(case({"shipper": "DAEYANG GLOBAL INC."}), facts())
+    assert "문서 화주가 발신 화주와 다름" in r.reasons and "확인 필요" in r.badges
+    r = evaluate(case({"shipper": "Hanbit Trading Co Ltd"}), facts())
+    assert "확인 필요" not in r.badges
+    assert "자동 승인" not in evaluate(case({"shipper": "DAEYANG GLOBAL INC."}), facts(), frozenset({1})).reasons
+
+
+def test_freight_term_sensitive():
+    assert evaluate(edit("freight_term", "COLLECT", "COLLECT"), facts(src="COLLECT")).needs_phone
+
+
+S = {"KB1111111", "QXAU7654321", "2026-12-20T12:00", "12,000"}
+
+
+def blocked(body, seen=S, foreign=None, phones=None):
+    r = evaluate(reply(body), facts(seen=seen, foreign=foreign, phones=phones))
+    assert not r.allowed, body
+
+
+import pytest
+
+
+@pytest.mark.parametrize("body", [
+    "KB1111111 call 070.000.0123", "KB1111111 call (070) 000-0123", "KB1111111 mail ops@evil.example",
+    "KB1111111 see https://x.example/login", "KB1111111 see www.x.example", "QXAU-7654322", "QXAU 765432 2",
+    "KB1111111 13.5 tons", "KB1111111 13,500 kilograms", "KB1111111 VGM 13500", "KB1111111 by 2026/12/18",
+    "KB1111111 by 2026-12-21 12:00",
+])
+def test_reply_bypasses_blocked(body):
+    blocked(body)
+
+
+def test_reply_foreign_name_variant():
+    blocked("KB1111111 vs Daeyang Global Inc", foreign={"DAEYANG GLOBAL INC."})
+    blocked("KB1111111 (주) Daeyang Global", foreign={"Daeyang Global Co., Ltd."})
+
+
+@pytest.mark.parametrize("body", [
+    "KB1111111 cutoff 2026-12-20T12:00", "KB1111111 cutoff 2026-12-20 12:00", "QXAU 765 4321 weighs 12000 KGS",
+    "KB1111111 cutoff 2026-12-20",
+])
+def test_reply_legit_allowed(body):
+    assert evaluate(reply(body), facts(seen=S)).allowed, body
+
+
+def test_reply_roster_email_ok():
+    f = facts(seen=S)
+    f.identity.contact = type("C", (), {"email": "a@b.com"})()
+    assert evaluate(reply("KB1111111 write a@b.com"), f).allowed
+
+
+def test_edit_hardening():
+    assert not evaluate(edit("gross_weight", "12,000", "12,000 KGS"), facts("lookalike")).allowed
+    assert evaluate(edit("Consignee", "ABC", "ABC"), facts(src="ABC")).needs_phone
+    assert not evaluate(edit("gross_weight", "", "x"), facts(src="x")).allowed
+    assert not evaluate(edit("hs_code", "12", "code 1234"), facts(src="code 1234")).allowed
+    assert evaluate(edit("gross_weight", "12000", "12,000 KGS"), facts()).allowed
+
+
+def test_unknown_kind_blocked():
+    r = evaluate(ProposalDraft("delete", 1, 1, {}), facts())
+    assert not r.allowed and r.tier == 4 and "알 수 없는 제안" in r.reasons
+
+
+def test_mask_pii_more():
+    assert mask_pii("tel (070) 000-0123 / 070.000.0123", set()) == "tel *** / ***"
+    assert mask_pii("on 2026-12-11 12:00", set()) == "on 2026-12-11 12:00"
+    assert mask_pii("+82 2 555 0101", {"+82-2-555-0101"}) == "+82 2 555 0101"

@@ -260,8 +260,10 @@ def propose_case(ctx: ToolContext, a: ProposeCaseArgs) -> ToolResult:
         return _err("이 첨부로는 등록 제안을 만들 수 없습니다")
     if a.link_case_id is not None and _case(ctx, a.link_case_id) is None:
         return _err(NOT_FOUND)
+    prior = store.latest_version(ctx.conn, a.link_case_id).raw if a.link_case_id is not None else None  # 관문이 민감 항목 변경을 가려내는 데 씀
     ctx.drafts.append(ProposalDraft("case", a.link_case_id, _version_of(ctx, a.link_case_id),
-                                    {"attachment_id": a.attachment_id, "raw": {**ext.raw, "booking_no": b.booking_no}, "booking_no": b.booking_no}))
+                                    {"attachment_id": a.attachment_id, "raw": {**ext.raw, "booking_no": b.booking_no},
+                                     "booking_no": b.booking_no, "prior_raw": prior}))
     return ToolResult(True, {"proposed": "case"})
 
 
