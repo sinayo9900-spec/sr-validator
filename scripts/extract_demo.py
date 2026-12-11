@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 
-from sr_validator.extract.claude_cli import ExtractionError, extract_with_claude
+from sr_validator.extract.claude_cli import extract_with_claude
 from sr_validator.extract.text import file_to_text
 
 DEMO = Path(__file__).resolve().parent.parent / "data" / "demo"
@@ -20,7 +20,7 @@ def main() -> int:
             continue
         try:
             r = extract_with_claude(file_to_text(DEMO / t["file"]))
-        except (ExtractionError, ValueError, OSError) as e:
+        except Exception as e:  # 한 파일 실패가 나머지를 막지 않게(형식 오류 등 포함)
             failed += 1
             print(f"{t['id']}: 실패 - {e}")
             continue

@@ -27,13 +27,14 @@ def _leaves(v, path=""):
         yield path, v
 
 
-def _offset_hours(i: int, n: int) -> float:
-    # 2시간 이내 2건, 6시간 이내 2건, 내일 다수, 마지막 2건은 어제 마감(완료)
-    if i < 2:
-        return 1 + i * 0.5
-    if i < 4:
-        return 4 + i - 2
-    return -(20 + 6 * (n - 1 - i)) if i >= max(n - 2, 4) else 20 + i
+def _cutoff(i: int, n: int, now: datetime) -> str:
+    """Asia/Seoul 현지 'YYYY-MM-DDTHH:MM'. 2시간 이내 2건, 6시간 이내 2건, 내일 다수, 마지막 2건은 어제 마감(완료)."""
+    local = now.astimezone(wf.SEOUL)
+    if i >= max(n - 2, 4):
+        day = (local - timedelta(days=1)).strftime("%Y-%m-%d")
+        return f"{day}T{'10:00' if i == max(n - 2, 4) else '16:00'}"
+    hours = 1 + i * 0.5 if i < 2 else 4 + i - 2 if i < 4 else 20 + i
+    return (now + timedelta(hours=hours)).astimezone(wf.SEOUL).strftime("%Y-%m-%dT%H:%M")
 
 
 def seed(db_path: Path, demo_dir: Path, now: datetime) -> None:
@@ -47,18 +48,20 @@ def seed(db_path: Path, demo_dir: Path, now: datetime) -> None:
     if missing:
         raise SystemExit(f"추출 결과가 없는 파일이 있습니다: {', '.join(missing)}. extract_demo.py를 다시 실행하세요")
     db_path = Path(db_path)
-    for suffix in ("", "-wal", "-shm"):
-        Path(str(db_path) + suffix).unlink(missing_ok=True)
+    try:
+        for suffix in ("", "-wal", "-shm"):
+            Path(str(db_path) + suffix).unlink(missing_ok=True)
+    except PermissionError:
+        raise SystemExit(f"{db_path}가 사용 중입니다. 앱을 먼저 종료하세요") from None
     conn = connect(db_path)
     for name, role, disp in USERS:
         add_user(conn, name, "demo1234", role, disp)
     dam, adm = (get_user(conn, u, "demo1234") for u in ("damdang", "admin"))
     bookings = load_bookings(demo_dir / "bookings.csv")
-    n = len(truth)
+    n, warn_cases = len(truth), 0
     for i, t in enumerate(truth):
         e = exts[t["id"]]
-        hours = _offset_hours(i, n)
-        local = (now + timedelta(hours=hours)).astimezone(wf.SEOUL).strftime("%Y-%m-%dT%H:%M")
+        local = _cutoff(i, n, now)
         bk = {k: replace(b, si_cutoff=local) for k, b in bookings.items()}
         raw = e["raw"]
         text = file_to_text(demo_dir / t["file"])
@@ -73,15 +76,18 @@ def seed(db_path: Path, demo_dir: Path, now: datetime) -> None:
                 try:
                     wf.edit_value(conn, cid, field, "" if want is None else str(want), "원문 대조",
                                   "ai_misread", dam, bookings=bk)
-                except ValueError:
-                    pass  # 구조가 달라 수정할 수 없는 항목은 건너뜀(꾸며내지 않음)
+                except ValueError:  # 구조가 달라 수정할 수 없는 항목은 건너뜀(꾸며내지 않음)
+                    print(f"{t['id']}: 구조가 달라 수정할 수 없어 건너뜀 - {field}")
         st = wf.review_state(conn, cid, bk)
         warns = [x for x in st.issues if x.severity == "warning"]
-        if warns and i % 2 == 0:
-            wf.acknowledge(conn, cid, warns[0].code, warns[0].field, "내용 확인함", dam, bookings=bk)
+        if warns:  # 경고 있는 건 중 1번째, 3번째… 만 확인한다
+            if warn_cases % 2 == 0:
+                wf.acknowledge(conn, cid, warns[0].code, warns[0].field, "화주 확인: 계측값 정상", dam,
+                               bookings=bk)
+            warn_cases += 1
         if i % 3 == 0:
             wf.assign(conn, cid, "damdang", adm)  # 나머지는 미배정으로 둔다(배정 시연용)
-        if hours < 0:
+        if local < now.astimezone(wf.SEOUL).strftime("%Y-%m-%dT%H:%M"):
             try:
                 wf.complete(conn, cid, dam, bk)
             except wf.IncompleteError:
