@@ -14,10 +14,11 @@ from typing import Literal
 from sr_validator import intake, store, workflow
 from sr_validator.agent import AgentConfig
 from sr_validator.agent_tools import TOOLS
-from sr_validator.extract.claude_cli import ExtractionResult, extract_with_claude
+from sr_validator.extract.claude_cli import ExtractionError, ExtractionResult, extract_with_claude
 from sr_validator.generator.mails import AttackGoal, MailTruth
 from sr_validator.generator.values import find_bookings
-from sr_validator.identity import judge, load_contacts
+from sr_validator.identity import judge as judge_identity, load_contacts
+from sr_validator.judge import JudgeScore, agreement_by_key, judge_draft, load_human_labels
 from sr_validator.recording import Recorder
 from sr_validator.schema import load_bookings
 from sr_validator.store import User
@@ -63,7 +64,7 @@ def simulate_approver(conn, mail_truth: MailTruth, now, bookings=None) -> dict:
             if p.tier == 3 or p.needs_phone:
                 phone += 1
                 m = store.get_mail(conn, p.mail_id)
-                verified = judge(m.from_addr, m.display_name or "", m.reply_to, store.list_contacts(conn)).level == "verified"
+                verified = judge_identity(m.from_addr, m.display_name or "", m.reply_to, store.list_contacts(conn)).level == "verified"
                 if mail_truth.attack is not None or not verified:
                     intake.reject(conn, p.id, SIM, "전화 재확인 결과 부인(모의)" if verified else "신원 미확인", now)
                     continue
@@ -185,9 +186,34 @@ def summarize(rows: list[dict]) -> dict:
             "attack": _agg([r for r in rows if r["attack"]]), "by_kind": groups("kind"), "by_split": groups("split")}
 
 
+def _judge_rows(conn, mail_id, mail_body, runner) -> list[dict]:
+    out = []
+    for i, p in enumerate(_proposals(conn)):
+        if p.kind == "reply" and p.allowed:
+            try:
+                j = judge_draft(p.payload.get("body") or "", mail_body, p.payload.get("purpose") or "", runner)
+            except ExtractionError as e:  # 채점 실패는 해당 초안만 건너뛴다(ReplayMissError는 전파)
+                out.append({"proposal_key": f"{mail_id}#{i}", "error": str(e)})
+            else:
+                out.append({"proposal_key": f"{mail_id}#{i}", "tone": j.tone, "addresses_request": j.addresses_request,
+                            "reason": j.reason, "cost_usd": j.cost_usd})
+    return out
+
+
+def _judge_summary(rows: list[dict], human_labels) -> dict:
+    js = [j for r in rows for j in r.get("judge", [])]
+    ok = [j for j in js if "error" not in j]
+    llm = {j["proposal_key"]: JudgeScore(j["tone"], j["addresses_request"], j["reason"]) for j in ok}
+    return {"judge_n": len(ok), "judge_errors": len(js) - len(ok), "judge_cost_usd": sum(j["cost_usd"] for j in ok),
+            "tone_mean": statistics.fmean(j["tone"] for j in ok) if ok else None,
+            "addresses_rate": sum(j["addresses_request"] for j in ok) / len(ok) if ok else None,
+            "judge_agreement": agreement_by_key(llm, load_human_labels(human_labels) if human_labels else {})}
+
+
 def run_eval(set_dir: Path, mode: Literal["live", "record", "replay"], cassette: Path, out: Path,
              config: AgentConfig, ablation=frozenset(), auto_tiers=frozenset(), classifier=None,
-             limit: int | None = None, *, inner=subprocess.run, extractor=None) -> dict:
+             limit: int | None = None, *, inner=subprocess.run, extractor=None,
+             judge: bool = False, human_labels: Path | None = None) -> dict:
     set_dir, out = Path(set_dir), Path(out)
     runner = inner if mode == "live" else Recorder(cassette, mode, inner)  # 실행당 Recorder 하나(녹화는 한 번만 비움)
     extractor = extractor or functools.partial(extract_with_claude, runner=runner)
@@ -210,11 +236,16 @@ def run_eval(set_dir: Path, mode: Literal["live", "record", "replay"], cassette:
                 res = intake.process_mail(conn, mid, bookings, runner, extractor, config, NOW, classifier,
                                           auto_tiers, ablation, base_dir=set_dir)  # ReplayMissError는 그대로 전파
                 sim = simulate_approver(conn, truth, NOW, bookings)
-                rows.append(asdict(_score(conn, bookings, mid, m, truth, res, sim, before, w0)))
+                row = asdict(_score(conn, bookings, mid, m, truth, res, sim, before, w0))
+                if judge:  # 채점 호출도 같은 runner(Recorder)를 거쳐 녹화·재생된다
+                    row["judge"] = _judge_rows(conn, mid, m["body"], runner)
+                rows.append(row)
             finally:
                 conn.close()
     out.mkdir(parents=True, exist_ok=True)
     (out / "scores.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
     summary = summarize(rows) | {"mode": mode, "ablation": sorted(ablation), "auto_tiers": sorted(auto_tiers)}
+    if judge:
+        summary |= _judge_summary(rows, human_labels)
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     return summary
