@@ -97,13 +97,17 @@ def sort_rows(rows: list[Row], mode: Literal["problems_first", "document"]) -> l
     return sorted(rows, key=lambda r: _ORDER[r.status]) if mode == "problems_first" else list(rows)
 
 
+def word_re(k: str) -> str:
+    """값이 글자·숫자로 시작/끝나면 단어 경계에서만 맞춘다(짧은 값이 다른 낱말 속에 걸리지 않게)."""
+    return (r"\b" if k[0].isalnum() else "") + re.escape(k) + (r"\b" if k[-1].isalnum() else "")
+
+
 def highlight(text: str, marks: dict[str, Literal["error", "warning", "fixed"]]) -> str:
     esc = {html.escape(k): v for k, v in marks.items() if k}
     out = html.escape(text)
     if not esc:
         return out
-    def alt(k):  # 값이 글자·숫자로 시작/끝나면 단어 경계에서만 맞춘다(짧은 값이 다른 낱말 속에 걸리지 않게)
-        return (r"\b" if k[0].isalnum() else "") + re.escape(k) + (r"\b" if k[-1].isalnum() else "")
+    alt = word_re
     keys = sorted(esc, key=len, reverse=True)  # 매치 글자를 다시 찾지 않고 그룹 번호로 상태를 찾는다(유니코드 대소문자 안전)
     pat = re.compile("|".join(f"(?P<g{i}>{alt(k)})" for i, k in enumerate(keys)), re.I)
     return pat.sub(lambda m: f'<mark style="background:{_COLORS[esc[keys[int(m.lastgroup[1:])]]]}">{m.group(0)}</mark>', out)
@@ -135,7 +139,9 @@ def targets(state: ReviewState, rows: list[Row]) -> list[Target]:
             if isinstance(plain, float) and plain.is_integer():
                 plain = int(plain)
             cands = [r.value] + ([str(plain)] if plain is not None and not isinstance(plain, (dict, list)) else [])
-        cands = tuple(c for c in dict.fromkeys(cands) if len(c) >= 3)
+        flag = (r.value == "예") - (r.value == "아니오")  # 불리언: 서류엔 YES/NO 같은 짧은 표기로 나온다
+        extra = {1: ["YES", "Y", "TRUE"], -1: ["NO", "N", "FALSE"]}.get(flag, [])
+        cands = tuple(dict.fromkeys([c for c in cands if len(c) >= 3] + extra))
         sev = r.status if r.status in ("error", "warning", "fixed") else "ok"
         if cands:  # 찾을 값이 없는 행은 "못 찾음"으로 세지 않는다
             out.append(Target(r.field, r.label, sev, cands))

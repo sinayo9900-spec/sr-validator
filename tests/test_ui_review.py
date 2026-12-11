@@ -75,7 +75,7 @@ def test_viewer_sees_no_edit_buttons(app):
     assert not at.exception
     next(b for b in at.button if b.label == "확인 메일 초안").click()  # 초안을 열어도 쓰기 버튼은 없다
     at.run()
-    assert not at.exception and at.text_area(key="mail_body")
+    assert not at.exception and at.text_area(key=f"mail_body_{cid}")
     assert not [b for b in at.button if b.label in ("검토 완료", "확인함…", "AI로 다시 쓰기", "예")
                 or (b.key or "").startswith("edit_")]
     assert not [s for s in at.selectbox if s.label == "담당"]
@@ -86,7 +86,7 @@ def test_email_ai_fallback_and_success(app, monkeypatch):
     at = _open(login(app()), cid)
     next(b for b in at.button if b.label == "확인 메일 초안").click()
     at.run()
-    tmpl = at.text_area(key="mail_body").value
+    tmpl = at.text_area(key=f"mail_body_{cid}").value
     assert "HS" in tmpl
 
     def boom(*a, **k):
@@ -94,13 +94,13 @@ def test_email_ai_fallback_and_success(app, monkeypatch):
     monkeypatch.setattr(outputs, "email_draft_claude", boom)
     next(b for b in at.button if b.label == "AI로 다시 쓰기").click()
     at.run()
-    assert not at.exception and at.text_area(key="mail_body").value == tmpl
+    assert not at.exception and at.text_area(key=f"mail_body_{cid}").value == tmpl
     assert any("템플릿" in w.value for w in at.warning)
 
     monkeypatch.setattr(outputs, "email_draft_claude", lambda sr, issues: "AI 초안입니다")
     next(b for b in at.button if b.label == "AI로 다시 쓰기").click()
     at.run()
-    assert at.text_area(key="mail_body").value == "AI 초안입니다"
+    assert at.text_area(key=f"mail_body_{cid}").value == "AI 초안입니다"
 
 
 def test_ack_warning(app):
@@ -245,3 +245,15 @@ def test_row_label_button_selects_field(app):
     at.run()
     assert not at.exception
     assert at.session_state[f"sel_{cid}"] == "hs_code"
+
+
+def test_mail_draft_not_shared_between_cases(app):
+    cid = _case_with_hs_error()
+    at = _open(login(app()), cid)
+    next(b for b in at.button if b.label == "확인 메일 초안").click()
+    at.run()
+    assert at.text_area(key=f"mail_body_{cid}")
+    other = next(c.id for c in list_cases(_db()) if c.id != cid)
+    at.session_state["case_id"] = other
+    at.run()
+    assert not at.exception and not [t for t in at.text_area if t.label == "메일 본문"]

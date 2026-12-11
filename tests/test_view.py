@@ -124,7 +124,7 @@ def test_targets_candidates(env):
     rows = build_rows(st)
     t = {x.key: x for x in targets(st, rows)}["total_packages"]
     assert "1127" in t.candidates and "1,127" in t.candidates
-    assert all(len(c) >= 3 for x in targets(st, rows) for c in x.candidates)
+    assert all(len(c) >= 3 for x in targets(st, rows) if x.key != "dangerous_goods" for c in x.candidates)
 
 
 def test_targets_omit_empty_candidates(env):
@@ -134,3 +134,12 @@ def test_targets_omit_empty_candidates(env):
     rows = build_rows(st)
     assert all(t.candidates for t in targets(st, rows))
     assert "containers" not in {t.key for t in targets(st, rows)}
+
+
+def test_targets_boolean_candidates_include_yes_no(env):
+    from sr_validator.view import targets
+    conn, bk, u, case = env
+    st = wf.review_state(conn, case.id, bk)
+    t = {x.key: x for x in targets(st, build_rows(st))}["dangerous_goods"]
+    want = {"NO", "N", "FALSE"} if st.sr.dangerous_goods is False else {"YES", "Y", "TRUE"}
+    assert want <= {c.upper() for c in t.candidates}

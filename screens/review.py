@@ -1,11 +1,11 @@
 import hashlib
+import logging
 import html
 import io
 import re
 import time
 from datetime import UTC, datetime
 
-from PIL import Image
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -18,7 +18,7 @@ from sr_validator.extract.claude_cli import ExtractionError
 from sr_validator.schema import get_path
 from sr_validator.store import get_case, get_version_file, list_history, list_users, list_versions
 from sr_validator.view import (build_rows, fmt_cutoff, highlight, mailto_link, marks_for,
-                               row_issues, sort_rows, targets)
+                               row_issues, sort_rows, targets, word_re)
 
 user, conn = ui.require_login(), ui.get_conn()
 bookings, now = ui.load_bookings_default(), datetime.now(UTC)
@@ -39,7 +39,7 @@ SUBFIELDS = ["no", "type", "seal_no", "packages", "gross_weight_kg", "vgm_kg"]
 
 def go(new_id: int) -> None:
     """다른 건으로: 이전 건의 선택·편집·메일 초안 상태를 버린다(콜백이라 이번 실행 전에 적용)."""
-    for k in ("act", "mail_body", "mail_to", "mail_note", f"sel_{st.session_state.get('case_id')}"):
+    for k in ("act", "mail_note", f"sel_{st.session_state.get('case_id')}"):
         st.session_state.pop(k, None)
     st.session_state["case_id"] = new_id
 
@@ -60,7 +60,7 @@ with st.sidebar:
               on_click=lambda: go(nav[0 if pos is None else pos + 1].id))
     for s in nav:
         mark = f"✗{s.n_err} " * bool(s.n_err) + f"⚠{s.n_warn} " * bool(s.n_warn)
-        st.button(ui.md_escape(f"{s.booking_no} · {s.shipper} {mark}· {s.status}"), key=f"nav_{s.id}",
+        st.button(ui.md_escape(f"{s.booking_no} · {s.shipper or ""} {mark}· {s.status}"), key=f"nav_{s.id}",
                   type="primary" if s.id == case.id else "secondary", use_container_width=True,
                   on_click=go, args=(s.id,))
     if not nav:
@@ -151,11 +151,11 @@ def _mail(key, fmt, _data):
     return original.mail_view(_data, fmt)
 
 
-@st.cache_data(show_spinner=False, max_entries=64)
+@st.cache_data(show_spinner=False, max_entries=16)
 def _original_html(key, tkey, selected, fmt, _data, _tgts):
     """-> (iframe HTML, 원본에서 못 찾은 Target.key 목록)"""
     if fmt == "pdf":
-        pages = [original.PdfPage(Image.open(io.BytesIO(png)), w, h) for png, w, h in _pdf_png(key, _data)]
+        pages = [original.PdfPage(png, w, h) for png, w, h in _pdf_png(key, _data)]
         boxes, missing = _pdf_boxes(key, tkey, _data, _tgts)
         return uo.pdf_html(pages, boxes, selected), missing
     if fmt == "xlsx":
@@ -163,8 +163,7 @@ def _original_html(key, tkey, selected, fmt, _data, _tgts):
         hits, missing = original.xlsx_hits(sheets, _tgts)
         return uo.xlsx_html(sheets, hits, selected), missing
     mail = _mail(key, fmt, _data)
-    low = mail.body.lower()
-    missing = [t.key for t in _tgts if not any(c.lower() in low for c in t.candidates)]
+    missing = [t.key for t in _tgts if not any(re.search(word_re(c), mail.body, re.I) for c in t.candidates)]
     return uo.mail_html(mail, _tgts, selected), missing
 
 
@@ -179,6 +178,7 @@ def show_original(vno: int) -> None:
     try:
         page, missing = _original_html(key, repr(tgts), st.session_state.get(f"sel_{case.id}"), fmt, data, tgts)
     except Exception:  # 손상된 원본: 화면을 죽이지 않고 안내(원문 탭은 그대로 쓸 수 있다)
+        logging.exception("원본 표시 실패: case %s v%s", case.id, vno)
         st.warning("원본 파일을 표시하지 못했습니다. 추출 텍스트 탭에서 확인하세요")
         return
     components.html(page, height=760, scrolling=True)
@@ -258,7 +258,7 @@ with right, st.container(height=760):
                             st.rerun()
 
 st.divider()
-BODY = "mail_body"
+BODY = f"mail_body_{case.id}"
 st.subheader("화주 확인 메일")
 
 
@@ -277,7 +277,7 @@ def use_claude() -> None:
 
 st.button("확인 메일 초안", on_click=use_template)
 if BODY in st.session_state:
-    to = st.text_input("받는 사람", key="mail_to")
+    to = st.text_input("받는 사람", key=f"mail_to_{case.id}")
     st.text_area("메일 본문", key=BODY, height=240)
     if note := st.session_state.pop("mail_note", None):
         getattr(st, note[0])(note[1])

@@ -6,7 +6,7 @@ import re
 from html import escape
 
 from sr_validator.original import Box, Cell, Mail, PdfPage, Sheet
-from sr_validator.view import Target, highlight
+from sr_validator.view import Target, highlight, word_re
 
 _COL = {"error": "#d33", "warning": "#e8901a", "fixed": "#2a8a3a"}
 _SEL = "#3567d6"
@@ -32,6 +32,9 @@ def _doc(body: str) -> str:
 
 
 def _png(img) -> str:
+    """img: PIL 이미지 또는 이미 PNG로 인코딩된 bytes(캐시된 쪽을 다시 인코딩하지 않게)."""
+    if isinstance(img, bytes):
+        return "data:image/png;base64," + base64.b64encode(img).decode()
     b = io.BytesIO()
     img.save(b, "PNG")
     return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
@@ -96,8 +99,7 @@ def mail_html(mail: Mail, targets: list[Target], selected: str | None) -> str:
     m = None
     if sel:
         for c in sel.candidates:
-            pat = (r"\b" if c[0].isalnum() else "") + re.escape(c) + (r"\b" if c[-1].isalnum() else "")
-            m = re.search(pat, body, re.I)
+            m = re.search(word_re(c), body, re.I)
             if m:
                 break
     if m:

@@ -11,12 +11,12 @@ import pypdfium2 as pdfium
 from PIL import Image
 
 from sr_validator.extract.text import ENCODING_MSG, UnsupportedFileError
-from sr_validator.view import Target
+from sr_validator.view import Target, word_re
 
 
 @dataclass
 class PdfPage:
-    image: Image.Image
+    image: Image.Image | bytes  # bytes면 PNG로 인코딩된 것
     width_pt: float
     height_pt: float
 
@@ -135,8 +135,7 @@ def _norm(s: str) -> str:
 def _cell_matches(text: str, cand: str) -> bool:
     if _norm(text) == _norm(cand):
         return True
-    pat = (r"\b" if cand[0].isalnum() else "") + re.escape(cand) + (r"\b" if cand[-1].isalnum() else "")
-    return re.search(pat, text, re.I) is not None
+    return re.search(word_re(cand), text, re.I) is not None
 
 
 def xlsx_hits(sheets: list[Sheet], targets: list[Target]) -> tuple[list[Cell], list[str]]:
