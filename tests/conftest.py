@@ -1,5 +1,6 @@
 import pytest
 
+from sr_validator import auth
 from sr_validator.schema import Booking, Container, ShippingRequest
 
 
@@ -22,3 +23,8 @@ def clean_sr() -> ShippingRequest:
 def bookings() -> dict[str, Booking]:
     return {"KB0001": Booking("KB0001", "SUNRISE STAR 2612E", "HANBIT TRADING CO., LTD.", "KRPUS",
                               "VNSGN", {"20GP": 2, "40GP": 0, "40HC": 1}, "2026-12-14T16:00")}
+
+
+@pytest.fixture(autouse=True)
+def _fast_hash(monkeypatch):
+    monkeypatch.setattr(auth, "_ITERATIONS", 1_000)  # verify는 저장된 횟수를 읽으므로 안전
