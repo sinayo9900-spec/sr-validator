@@ -27,8 +27,8 @@ def test_parses_fenced_json():
 
 
 def test_prose_around_json():
-    r = extract_with_claude("t", runner=fake(ok('결과입니다: {"a": {"b": 1}} 끝')))
-    assert r.raw == {"a": {"b": 1}}
+    r = extract_with_claude("t", runner=fake(ok('결과입니다: {"booking_no": {"b": 1}} 끝')))
+    assert r.raw == {"booking_no": {"b": 1}}
 
 
 def test_non_json_result():
@@ -74,3 +74,29 @@ def test_safe_invocation():
     assert a[1:] == SAFE_FLAGS
     assert a[a.index("--tools") + 1] == "" and "--strict-mcp-config" in a
     assert seen["input"] == "PROMPT" and seen["existed"] and not os.path.exists(seen["cwd"])
+
+
+def test_oserror():
+    def r(*a, **k):
+        raise PermissionError("denied")
+    with pytest.raises(ExtractionError, match="실행할 수 없습니다"):
+        run_claude("t", runner=r)
+
+
+def test_skips_foreign_dict_in_array():
+    r = extract_with_claude("t", runner=fake(ok('[{"no":"X"}] {"booking_no":"KB2"}')))
+    assert r.raw == {"booking_no": "KB2"}
+
+
+def test_prompt_cwd_which_and_cost(monkeypatch):
+    monkeypatch.setattr("shutil.which", lambda n: "/x/claude")
+    seen = []
+
+    def r(argv, **k):
+        seen.append((argv, k["cwd"], k["input"]))
+        return CompletedProcess(argv, 0, stdout=json.dumps({"result": '{"booking_no":"A"}'}), stderr="")
+    res = extract_with_claude("t", runner=r)
+    extract_with_claude("t", runner=r)
+    assert seen[0][0][0] == "/x/claude" and seen[0][1] != seen[1][1]
+    assert all(w in seen[0][2] for w in ("booking_no", "null", "JSON"))
+    assert res.cost_usd is None

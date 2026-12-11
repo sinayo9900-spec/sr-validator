@@ -9,7 +9,11 @@ from pathlib import Path
 from sr_validator.schema import Container, ShippingRequest
 
 # 서류는 신뢰할 수 없는 외부 입력: 내장 도구·MCP를 끄고 빈 임시 폴더에서 실행한다.
-SAFE_FLAGS = ["-p", "--output-format", "json", "--tools", "", "--strict-mcp-config"]
+SAFE_FLAGS = ["-p", "--output-format", "json", "--tools", "", "--strict-mcp-config",
+              "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"]
+
+
+_KEYS = set(ShippingRequest().to_dict())
 
 
 class ExtractionError(Exception):
@@ -30,9 +34,11 @@ def run_claude(prompt: str, runner=subprocess.run, timeout: int = 120) -> dict:
     cwd = tempfile.mkdtemp()
     try:
         p = runner([exe, *SAFE_FLAGS], input=prompt, capture_output=True, text=True,
-                   encoding="utf-8", timeout=timeout, cwd=cwd)
+                   encoding="utf-8", errors="replace", timeout=timeout, cwd=cwd)
     except FileNotFoundError as e:
         raise ExtractionError("Claude Code CLI를 찾을 수 없습니다. 설치·로그인을 확인하세요") from e
+    except OSError as e:
+        raise ExtractionError(f"Claude Code CLI를 실행할 수 없습니다: {e}") from e
     except subprocess.TimeoutExpired as e:
         raise ExtractionError(f"Claude 호출이 {timeout}초 안에 끝나지 않았습니다") from e
     finally:
@@ -53,7 +59,7 @@ def _first_json_object(s: str) -> dict:
     while i != -1:
         try:
             obj, _ = dec.raw_decode(s, i)
-            if isinstance(obj, dict):
+            if isinstance(obj, dict) and obj.keys() & _KEYS:
                 return obj
         except ValueError:
             pass
