@@ -176,7 +176,7 @@ def _build(cls, row):
 
 
 def add_user(conn, username, password, role, display_name) -> None:
-    if username == "auto":
+    if username.strip().casefold() == "auto":
         raise ValueError("auto는 시스템 자동 승인용으로 예약된 사용자 이름입니다")
     with conn:
         conn.execute("INSERT INTO users VALUES (?,?,?,?)",

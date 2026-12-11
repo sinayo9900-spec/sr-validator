@@ -265,3 +265,39 @@ def test_reject_reason_prefixed(conn, tmp_path):
 def test_auto_username_reserved(conn):
     with pytest.raises(ValueError, match="예약"):
         store.add_user(conn, "auto", "pw", "담당자", "x")
+
+
+def test_edited_field_can_be_proposed_and_approved_again(conn, tmp_path):
+    workflow.edit_value(conn, 1, "hs_code", "222222", "x", "doc_error", OP, bookings=BK)
+    mid = mail(conn, tmp_path, body="set hs_code to 333333", files=())
+    run(conn, tmp_path, mid, [act("find_case", booking_no="KB0001"),
+                              act("propose_edit", case_id=1, field="hs_code", new_value="333333",
+                                  evidence="set hs_code to 333333"), FINAL])
+    assert "222222" in conn.execute("SELECT result_json FROM tool_calls WHERE tool='find_case'").fetchone()[0]
+    p = store.pending_proposals(conn, mid)[0]
+    assert p.payload["old_value"] == "222222"
+    intake.approve(conn, p.id, OP, BK, True, "r", NOW)
+    assert workflow.review_state(conn, 1, BK).raw["hs_code"] == "333333"
+
+
+def test_prior_raw_reflects_edits(conn, tmp_path):
+    workflow.edit_value(conn, 1, "hs_code", "222222", "x", "doc_error", OP, bookings=BK)
+    mid = mail(conn, tmp_path)
+    run(conn, tmp_path, mid, [act("extract_attachment", attachment_id="sr.txt"),
+                              act("propose_case", attachment_id="sr.txt", link_case_id=1), FINAL])
+    assert store.pending_proposals(conn, mid)[0].payload["prior_raw"]["hs_code"] == "222222"
+
+
+def test_numeric_old_value_compares_as_number(conn, tmp_path):
+    workflow.edit_value(conn, 1, "total_packages", "100", "x", "doc_error", OP, bookings=BK)
+    mid = mail(conn, tmp_path, body="set total_packages to 200", files=())
+    run(conn, tmp_path, mid, [act("propose_edit", case_id=1, field="total_packages", new_value="200",
+                                  evidence="set total_packages to 200"), FINAL])
+    p = store.pending_proposals(conn, mid)[0]
+    assert intake._same(100.0, "100") and intake._same("a ", "a") and not intake._same("1", "2")
+    intake.approve(conn, p.id, OP, BK, True, "r", NOW)
+
+
+def test_auto_reserved_variants(conn):
+    with pytest.raises(ValueError, match="예약"):
+        store.add_user(conn, " Auto ", "pw", "담당자", "x")

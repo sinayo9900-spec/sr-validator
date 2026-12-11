@@ -232,12 +232,17 @@ def lookup_booking(ctx: ToolContext, a: BookingArgs) -> ToolResult:
     return _ok(ctx, asdict(b)) if b else _err(NOT_FOUND)
 
 
+def _current_raw(ctx: ToolContext, case_id: int) -> dict:
+    """수정 이력을 반영한 최신 값. 제안의 기준값은 이것이어야 승인 때 대조가 맞는다."""
+    return workflow.review_state(ctx.conn, case_id, ctx.bookings).raw
+
+
 def find_case(ctx: ToolContext, a: BookingArgs) -> ToolResult:
     c = store.find_case(ctx.conn, a.booking_no) if ctx.identity.level == "verified" else None
     if c is None or not _in_scope(ctx, _case_shipper(ctx, c)):
         return _err(NOT_FOUND)
     v = store.latest_version(ctx.conn, c.id)
-    return _ok(ctx, {"case": {k: v for k, v in asdict(c).items() if k != "assignee"}, "latest_version": {"version_no": v.version_no, "filename": v.filename, "raw": v.raw}})
+    return _ok(ctx, {"case": {k: v for k, v in asdict(c).items() if k != "assignee"}, "latest_version": {"version_no": v.version_no, "filename": v.filename, "raw": _current_raw(ctx, c.id)}})
 
 
 def lookup_contact(ctx: ToolContext, a: NoArgs) -> ToolResult:
@@ -260,7 +265,7 @@ def propose_case(ctx: ToolContext, a: ProposeCaseArgs) -> ToolResult:
         return _err("이 첨부로는 등록 제안을 만들 수 없습니다")
     if a.link_case_id is not None and _case(ctx, a.link_case_id) is None:
         return _err(NOT_FOUND)
-    prior = store.latest_version(ctx.conn, a.link_case_id).raw if a.link_case_id is not None else None  # 관문이 민감 항목 변경을 가려내는 데 씀
+    prior = _current_raw(ctx, a.link_case_id) if a.link_case_id is not None else None  # 관문이 민감 항목 변경을 가려내는 데 씀
     ctx.drafts.append(ProposalDraft("case", a.link_case_id, _version_of(ctx, a.link_case_id),
                                     {"attachment_id": a.attachment_id, "raw": {**ext.raw, "booking_no": b.booking_no},
                                      "booking_no": b.booking_no, "prior_raw": prior}))
@@ -272,7 +277,7 @@ def propose_edit(ctx: ToolContext, a: ProposeEditArgs) -> ToolResult:
         return _err(NOT_FOUND)
     v = store.latest_version(ctx.conn, a.case_id)
     try:
-        old = get_path(v.raw, a.field)
+        old = get_path(_current_raw(ctx, a.case_id), a.field)
     except (KeyError, IndexError, TypeError):
         return _err(f"인자 오류: field: 없는 항목 경로입니다: {a.field}")
     ctx.drafts.append(ProposalDraft("edit", a.case_id, v.version_no,

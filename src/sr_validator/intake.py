@@ -111,6 +111,13 @@ def process_mail(conn, mail_id: int, bookings, runner, extractor, config: AgentC
     return res
 
 
+def _same(a, b) -> bool:
+    try:
+        return float(a) == float(b)
+    except (TypeError, ValueError):
+        return str("" if a is None else a).strip() == str("" if b is None else b).strip()
+
+
 def _get(conn, pid):
     r = conn.execute("SELECT * FROM proposals WHERE id=?", (pid,)).fetchone()
     if r is None:
@@ -142,7 +149,7 @@ def approve(conn: sqlite3.Connection, proposal_id: int, user: User, bookings, ph
             cur = get_path(workflow.review_state(conn, p.case_id, bookings).raw, pl["field"])
         except (KeyError, IndexError, TypeError):
             cur = None
-        if str(cur if cur is not None else "").strip() != str(pl.get("old_value") if pl.get("old_value") is not None else "").strip():
+        if not _same(cur, pl.get("old_value")):
             raise stale
     tag = f"에이전트 제안 #{p.id} 승인: {reason}"
     # 원자성: 결정을 먼저 쓴다(아직 commit 전). workflow 함수가 내부 `with conn:`으로 commit할 때
