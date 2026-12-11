@@ -82,20 +82,18 @@ def _find(pages, cand: str, t: Target) -> Box | None:
     for i, page, tp in pages:
         s = tp.search(cand, match_case=False, match_whole_word=whole)
         try:
-            r = s.get_next()
+            while r := s.get_next():
+                a, n = r
+                cl, cb, cr, ct = page.get_cropbox()
+                pts = [((x - cl) / (cr - cl), (ct - y) / (ct - cb)) for x, y in _corners(tp, a, a + n - 1)]
+                rot = page.get_rotation() % 360  # 시계 방향, 렌더된 이미지 기준
+                pts = [{0: (x, y), 90: (1 - y, x), 180: (1 - x, 1 - y), 270: (y, 1 - x)}[rot] for x, y in pts]
+                xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                if min(xs + ys) < 0 or max(xs + ys) > 1:
+                    continue  # 쪽 밖이면 가짜 상자를 그리지 않고 다음 일치로
+                return Box(i, min(xs), min(ys), max(xs), max(ys), t.key, t.severity)
         finally:
             s.close()
-        if not r:
-            continue
-        a, n = r
-        cl, cb, cr, ct = page.get_cropbox()
-        pts = [((x - cl) / (cr - cl), (ct - y) / (ct - cb)) for x, y in _corners(tp, a, a + n - 1)]
-        rot = page.get_rotation() % 360  # 시계 방향, 렌더된 이미지 기준
-        pts = [{0: (x, y), 90: (1 - y, x), 180: (1 - x, 1 - y), 270: (y, 1 - x)}[rot] for x, y in pts]
-        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-        if min(xs + ys) < 0 or max(xs + ys) > 1:
-            return None  # 쪽 밖이면 가짜 상자를 그리지 않는다
-        return Box(i, min(xs), min(ys), max(xs), max(ys), t.key, t.severity)
     return None
 
 

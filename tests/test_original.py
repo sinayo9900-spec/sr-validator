@@ -1,6 +1,7 @@
 import io
 from pathlib import Path
 
+import pytest
 from PIL import Image
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import ImageReader
@@ -118,8 +119,6 @@ def _one(rotate=0, crop=None, size=A4):
     return o.getvalue()
 
 
-import pytest  # noqa: E402
-
 
 @pytest.mark.parametrize("rotate,crop", [(0, None), (90, None), (180, None), (270, None),
                                          (0, (50, 300, 545, 842)), (90, (50, 300, 545, 842))])
@@ -144,3 +143,14 @@ def test_render_caps_long_side():
 def test_mail_unknown_charset():
     eml = b"Subject: x\nContent-Type: text/plain; charset=x-unknown-cs\n\nhello BKG"
     assert "hello BKG" in mail_view(eml, "eml").body
+
+
+def test_pdf_outside_hit_on_page1_falls_through_to_page2():
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import RectangleObject
+    w = PdfWriter(clone_from=PdfReader(io.BytesIO(pdf_of("KB9823754", "KB9823754"))))
+    w.pages[0].cropbox = RectangleObject((300, 0, 595, 300))  # 1쪽만 글자가 크롭 밖
+    o = io.BytesIO()
+    w.write(o)
+    boxes, missing = pdf_boxes(o.getvalue(), [T("b", "KB9823754")])
+    assert not missing and boxes[0].page == 1
