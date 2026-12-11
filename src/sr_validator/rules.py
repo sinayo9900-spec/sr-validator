@@ -52,21 +52,25 @@ def _container_numbers(sr: ShippingRequest) -> list[Issue]:
 def _booking(sr: ShippingRequest, bookings: dict[str, Booking]) -> list[Issue]:
     if _blank(sr.booking_no):
         return []
-    b = bookings.get(sr.booking_no)
+    key = str(sr.booking_no).strip().upper()
+    b = next((v for k, v in bookings.items() if k.strip().upper() == key), None)
     if b is None:
         return [_issue("BOOKING_NOT_FOUND", "booking_no", f"부킹번호 {sr.booking_no}이(가) 부킹 표에 없음")]
     out = []
-    for f in ("vessel_voyage", "pol", "pod"):
-        v = getattr(sr, f)
-        if not _blank(v) and v != getattr(b, f):
-            out.append(_issue("BOOKING_MISMATCH", f, f"{f} {v}이(가) 부킹({getattr(b, f)})과 다름"))
-    norm = lambda s: " ".join(s.lower().split())  # noqa: E731
-    if not _blank(sr.shipper) and norm(sr.shipper) != norm(b.shipper):
-        out.append(_issue("BOOKING_MISMATCH", "shipper", f"shipper {sr.shipper}이(가) 부킹({b.shipper})과 다름"))
+    def norm(s):
+        return " ".join(str(s).lower().split())
+
+    for f in ("vessel_voyage", "pol", "pod", "shipper"):
+        v, want_v = getattr(sr, f), getattr(b, f)
+        same = norm(v) == norm(want_v) if f in ("vessel_voyage", "shipper") else v == want_v
+        if not _blank(v) and not same:
+            out.append(_issue("BOOKING_MISMATCH", f, f"{f} {v}이(가) 부킹({want_v})과 다름"))
     got = Counter(c.type for c in sr.containers if not _blank(c.type))
     want = {t: n for t, n in b.containers.items() if n}
     if dict(got) != want:
-        fmt = lambda d: ", ".join(f"{t} {n:,}개" for t, n in sorted(d.items())) or "없음"  # noqa: E731
+        def fmt(d):
+            return ", ".join(f"{t} {n:,}개" for t, n in sorted(d.items())) or "없음"
+
         out.append(_issue("BOOKING_MISMATCH", "containers",
                           f"컨테이너 수 {fmt(got)}이(가) 부킹({fmt(want)})과 다름"))
     return out

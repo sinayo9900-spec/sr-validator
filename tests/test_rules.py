@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from sr_validator.rules import validate
+from sr_validator.schema import ShippingRequest
 
 
 def sev(issues):
@@ -114,8 +115,25 @@ def test_required_missing_container_fields(clean_sr, bookings):
 
 
 def test_never_raises_on_empty_and_unknown_type(clean_sr, bookings):
-    from sr_validator.schema import ShippingRequest
     empty = validate(ShippingRequest(), bookings)
     assert all(i.severity == "error" for i in empty) and len(empty) >= 7
     sr = with_c(clean_sr, 0, type="45RF")
     assert "VGM_MISMATCH" not in {i.code for i in validate(sr, bookings)}
+
+
+def test_booking_no_case_and_space_insensitive(clean_sr, bookings):
+    assert validate(replace(clean_sr, booking_no=" kb0001 "), bookings) == []
+
+
+def test_vessel_voyage_case_space_insensitive(clean_sr, bookings):
+    assert validate(replace(clean_sr, vessel_voyage="kmtc  seoul 2612e"), bookings) == []
+
+
+def test_pol_stays_exact(clean_sr, bookings):
+    assert sev(validate(replace(clean_sr, pol="krpus"), bookings)) == [
+        ("PORT_UNKNOWN", "error"), ("BOOKING_MISMATCH", "error")]
+
+
+def test_hs_dotted_ok_and_short_rejected(clean_sr, bookings):
+    assert validate(replace(clean_sr, hs_code="0306.17"), bookings) == []
+    assert sev(validate(replace(clean_sr, hs_code="0306"), bookings)) == [("HS_FORMAT", "error")]
