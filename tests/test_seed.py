@@ -91,3 +91,8 @@ def test_seed_stores_bytes_for_all_cases(demo, tmp_path):
     for c in cases:
         name, _, data = get_version_file(conn, c.id, 1)
         assert data == (demo / name).read_bytes()
+
+
+def test_digest_ignores_line_endings():
+    from demo_hash import text_digest
+    assert text_digest("a\r\nb\r\n") == text_digest("a\nb\n")

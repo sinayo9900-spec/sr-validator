@@ -1,10 +1,10 @@
 """데모 DB 채우기. 추출 결과는 extract_demo.py가 만든 실제 Claude 결과만 쓴다."""
-import hashlib
 import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from demo_hash import text_digest
 from sr_validator import store
 from sr_validator import workflow as wf
 from sr_validator.identity import load_contacts
@@ -51,7 +51,7 @@ def seed(db_path: Path, demo_dir: Path, now: datetime, mails_dir: Path | None = 
     if missing:
         raise SystemExit(f"추출 결과가 없는 파일이 있습니다: {', '.join(missing)}. extract_demo.py를 다시 실행하세요")
     for t in truth:  # 기존 DB를 지우기 전에 확인
-        digest = hashlib.sha256(file_to_text(demo_dir / t["file"]).encode("utf-8")).hexdigest()
+        digest = text_digest(file_to_text(demo_dir / t["file"]))
         if exts[t["id"]].get("text_sha256") != digest:
             raise SystemExit(f"{t['id']}: 추출 결과가 현재 파일 내용과 맞지 않습니다(해시 없음 포함). "
                              "extract_demo.py를 다시 실행하세요")

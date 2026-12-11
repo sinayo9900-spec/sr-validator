@@ -1,5 +1,5 @@
 """데모 서류를 실제 Claude CLI로 추출해 data/demo/extractions.jsonl에 줄 단위로 덧붙인다."""
-import hashlib
+from demo_hash import text_digest
 import json
 import sys
 from pathlib import Path
@@ -19,7 +19,7 @@ def main() -> int:
         t = json.loads(line)
         try:
             text = file_to_text(DEMO / t["file"])
-            digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+            digest = text_digest(text)
             if done.get(t["id"]) == digest:
                 print(f"{t['id']}: 이미 있음, 건너뜀")
                 continue
