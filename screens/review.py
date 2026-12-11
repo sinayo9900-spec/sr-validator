@@ -17,7 +17,7 @@ from sr_validator.auth import can
 from sr_validator.extract.claude_cli import ExtractionError
 from sr_validator.schema import get_path
 from sr_validator.store import get_case, get_version_file, list_history, list_users, list_versions
-from sr_validator.view import (build_rows, fmt_cutoff, highlight, mailto_link, marks_for,
+from sr_validator.view import (build_rows, exact_for, fmt_cutoff, highlight, mailto_link, marks_for,
                                row_issues, sort_rows, targets, word_re)
 
 user, conn = ui.require_login(), ui.get_conn()
@@ -163,7 +163,7 @@ def _original_html(key, tkey, selected, fmt, _data, _tgts):
         hits, missing = original.xlsx_hits(sheets, _tgts)
         return uo.xlsx_html(sheets, hits, selected), missing
     mail = _mail(key, fmt, _data)
-    missing = [t.key for t in _tgts if not any(re.search(word_re(c), mail.body, re.I) for c in t.candidates)]
+    missing = [t.key for t in _tgts if not any(re.search(word_re(c, t.exact), mail.body, re.I) for c in t.candidates)]
     return uo.mail_html(mail, _tgts, selected), missing
 
 
@@ -197,7 +197,7 @@ with left:
     with t_orig:
         show_original(vno)
     with t_text:
-        body = highlight(v.text, marks_for(state, rows)).replace("\n", "<br>")  # highlight가 이스케이프함
+        body = highlight(v.text, marks_for(state, rows), exact_for(state, rows)).replace("\n", "<br>")  # highlight가 이스케이프함
         with st.container(height=700, border=True):  # 오른쪽이 길어도 원문은 자기 스크롤로 나란히 본다
             st.markdown(f"<div style='font-family:monospace;font-size:12px;white-space:pre-wrap'>{body}</div>",
                         unsafe_allow_html=True)

@@ -80,7 +80,7 @@ def pdf_boxes(data: bytes, targets: list[Target], *, max_pages: int = 10) -> tup
 def _find(pages, cand: str, t: Target) -> Box | None:
     whole = cand[0].isalnum() and cand[-1].isalnum()
     for i, page, tp in pages:
-        s = tp.search(cand, match_case=False, match_whole_word=whole)
+        s = tp.search(cand, match_case=t.exact, match_whole_word=whole)
         try:
             while r := s.get_next():
                 a, n = r
@@ -132,10 +132,10 @@ def _norm(s: str) -> str:
     return "".join(s.split()).lower()
 
 
-def _cell_matches(text: str, cand: str) -> bool:
-    if _norm(text) == _norm(cand):
+def _cell_matches(text: str, cand: str, exact: bool = False) -> bool:
+    if not exact and _norm(text) == _norm(cand):
         return True
-    return re.search(word_re(cand), text, re.I) is not None
+    return re.search(word_re(cand, exact), text, re.I) is not None
 
 
 def xlsx_hits(sheets: list[Sheet], targets: list[Target]) -> tuple[list[Cell], list[str]]:
@@ -144,7 +144,7 @@ def xlsx_hits(sheets: list[Sheet], targets: list[Target]) -> tuple[list[Cell], l
         found = next((Cell(si, r, c, t.key, t.severity)
                       for cand in t.candidates
                       for si, sh in enumerate(sheets) for r, row in enumerate(sh.cells)
-                      for c, text in enumerate(row) if text and _cell_matches(text, cand)), None)
+                      for c, text in enumerate(row) if text and _cell_matches(text, cand, t.exact)), None)
         if found:
             hits.append(found)
         else:

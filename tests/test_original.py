@@ -154,3 +154,28 @@ def test_pdf_outside_hit_on_page1_falls_through_to_page2():
     w.write(o)
     boxes, missing = pdf_boxes(o.getvalue(), [T("b", "KB9823754")])
     assert not missing and boxes[0].page == 1
+
+
+def test_exact_target_is_case_sensitive_pdf():
+    b = io.BytesIO()
+    c = canvas.Canvas(b, pagesize=A4)
+    c.drawString(100, 700, "Booking No.")
+    c.drawString(100, 600, "Dangerous Goods")
+    c.drawString(300, 600, "NO")
+    c.save()
+    boxes, missing = pdf_boxes(b.getvalue(), [Target("dg", "dg", "error", ("NO",), True)])
+    assert not missing and boxes[0].y0 > 0.2  # 위쪽(Booking No.)이 아니라 y=600 쪽 값
+
+
+def test_exact_target_is_case_sensitive_xlsx():
+    from sr_validator.original import Sheet
+    sh = [Sheet("s", [["Container No", ""], ["Dangerous Goods", "NO"]])]
+    cells, missing = xlsx_hits(sh, [Target("dg", "dg", "error", ("NO",), True)])
+    assert (cells[0].row, cells[0].col) == (1, 1) and not missing
+    assert xlsx_hits(sh[:1] and [Sheet("s", [["Container No"]])], [Target("dg", "dg", "error", ("NO",), True)])[1] == ["dg"]
+
+
+def test_exact_highlight_skips_no_dot():
+    from sr_validator.view import highlight
+    h = highlight("Booking No. 1 / DG NO", {"NO": "error"}, frozenset({"NO"}))
+    assert h.count("<mark") == 1 and h.index("<mark") > h.index("DG")

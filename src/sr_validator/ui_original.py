@@ -95,19 +95,20 @@ def xlsx_html(sheets: list[Sheet], cells: list[Cell], selected: str | None) -> s
 
 def mail_html(mail: Mail, targets: list[Target], selected: str | None) -> str:
     marks = {c: t.severity for t in targets if t.severity != "ok" for c in t.candidates}
+    exact = frozenset(c for t in targets if t.exact for c in t.candidates)
     body, sel = mail.body, next((t for t in targets if t.key == selected), None)
     m = None
     if sel:
         for c in sel.candidates:
-            m = re.search(word_re(c), body, re.I)
+            m = re.search(word_re(c, sel.exact), body, re.I)
             if m:
                 break
     if m:
-        body_h = (highlight(body[:m.start()], marks)
+        body_h = (highlight(body[:m.start()], marks, exact)
                   + f'<mark id="sel" style="background:rgba(53,103,214,.3);outline:2px solid {_SEL}">'
-                  + escape(m.group(0), quote=True) + "</mark>" + highlight(body[m.end():], marks))
+                  + escape(m.group(0), quote=True) + "</mark>" + highlight(body[m.end():], marks, exact))
     else:
-        body_h = highlight(body, marks)
+        body_h = highlight(body, marks, exact)
     hd = "".join(f"<dt>{escape(k, quote=True)}</dt><dd>{escape(v, quote=True)}</dd>" for k, v in mail.headers)
     att = ("<div class=\"n\">첨부: " + ", ".join(escape(a, quote=True) for a in mail.attachments) + "</div>"
            if mail.attachments else "")

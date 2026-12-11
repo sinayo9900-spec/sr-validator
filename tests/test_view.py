@@ -141,5 +141,5 @@ def test_targets_boolean_candidates_include_yes_no(env):
     conn, bk, u, case = env
     st = wf.review_state(conn, case.id, bk)
     t = {x.key: x for x in targets(st, build_rows(st))}["dangerous_goods"]
-    want = {"NO", "N", "FALSE"} if st.sr.dangerous_goods is False else {"YES", "Y", "TRUE"}
-    assert want <= {c.upper() for c in t.candidates}
+    want = {"NO", "FALSE"} if st.sr.dangerous_goods is False else {"YES", "TRUE"}
+    assert want <= set(t.candidates) and t.exact and not {"Y", "N"} & set(t.candidates)
