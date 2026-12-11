@@ -88,7 +88,7 @@ def table(items) -> None:
         check = f"✗{ne} ⚠{nw}" if ne or nw else "✓"
         cells = [f"<span style='color:{color};font-weight:600'>{html.escape(ui.remaining(c, now))}</span><br>"
                  f"{html.escape(c.si_cutoff)}"]  # 마감 칸만 직접 만든 마크업(내용은 escape함)
-        cells += [html.escape(str(x)) for x in (c.booking_no, c.vessel_voyage, c.shipper,
+        cells += [html.escape(" ".join(str(x).split())) for x in (c.booking_no, c.vessel_voyage, c.shipper,
                   f"{c.pol}→{c.pod}", v.fmt, check, c.status, c.assignee or "-", f"v{v.version_no}")]
         for col, t in zip(cols, cells):
             col.markdown(f"<div style='{dim}'>{t}</div>", unsafe_allow_html=True)

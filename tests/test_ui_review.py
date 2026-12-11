@@ -8,7 +8,8 @@ from sr_validator import workflow as wf
 from sr_validator.extract.claude_cli import ExtractionError
 from sr_validator.schema import load_bookings
 from sr_validator.store import connect, find_user, list_cases, list_history
-from conftest import app, login  # noqa: F401
+from conftest import app  # noqa: F401
+from ui_helpers import login
 
 
 def _db():
@@ -72,7 +73,10 @@ def test_viewer_sees_no_edit_buttons(app):  # noqa: F811
     cid = _case_with_hs_error()
     at = _open(login(app(), "viewer"), cid)
     assert not at.exception
-    assert not [b for b in at.button if b.label in ("검토 완료", "확인함…", "AI로 다시 쓰기")
+    next(b for b in at.button if b.label == "확인 메일 초안").click()  # 초안을 열어도 쓰기 버튼은 없다
+    at.run()
+    assert not at.exception and at.text_area(key="mail_body")
+    assert not [b for b in at.button if b.label in ("검토 완료", "확인함…", "AI로 다시 쓰기", "예")
                 or (b.key or "").startswith("edit_")]
     assert not [s for s in at.selectbox if s.label == "담당"]
 

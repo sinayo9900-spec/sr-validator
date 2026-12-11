@@ -10,12 +10,11 @@ import streamlit as st
 from sr_validator.schema import Booking, load_bookings
 from sr_validator import workflow as wf
 from sr_validator.extract.claude_cli import ExtractionError, extract_with_claude
-from sr_validator.extract.text import ScannedPdfError, UnsupportedFileError
+from sr_validator.extract.text import ENCODING_MSG, ScannedPdfError, UnsupportedFileError
 from sr_validator.store import User, connect, find_user
 
 ROOT = Path(__file__).resolve().parents[2]
 REVIEW_PAGE = "screens/review.py"
-ENCODING_MSG = "텍스트 파일은 UTF-8 또는 CP949만 지원합니다"  # extract/text.py와 같은 문구
 FOOTER = "개인 포트폴리오 프로젝트이며 고려해운(KMTC)과 무관합니다. 모든 데이터는 합성 데이터입니다."
 
 

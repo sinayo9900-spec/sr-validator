@@ -5,6 +5,9 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 
+ENCODING_MSG = "텍스트 파일은 UTF-8 또는 CP949만 지원합니다"
+
+
 class UnsupportedFileError(Exception):
     pass
 
@@ -35,5 +38,5 @@ def file_to_text(path: Path) -> str:
                 return raw.decode(enc)
             except UnicodeDecodeError:
                 pass
-        raise UnsupportedFileError("텍스트 파일은 UTF-8 또는 CP949만 지원합니다")
+        raise UnsupportedFileError(ENCODING_MSG)
     raise UnsupportedFileError(f"지원하지 않는 형식입니다: {ext}")

@@ -1,10 +1,7 @@
-import sys
-from pathlib import Path
-
 import pytest
-from streamlit.testing.v1 import AppTest
 
-from conftest import app, login  # noqa: E402,F401
+from conftest import app  # noqa: F401
+from ui_helpers import login
 
 
 def test_login_required(app):
@@ -102,3 +99,16 @@ def test_register_upload_extraction_error(app):
         raise ExtractionError("실패")
     with pytest.raises(ValueError, match="추출에 실패"):
         ui_common.register_upload(conn, find_user(conn, "damdang"), "a.txt", b"S/R", boom)
+
+
+def test_blank_line_in_shipper_cannot_break_html(app):
+    import os
+    from sr_validator.store import connect
+    conn = connect(os.environ["SRV_DB"])
+    with conn:
+        conn.execute("UPDATE cases SET shipper=? WHERE id=(SELECT MIN(id) FROM cases)",
+                     ("ACME\n\n![x](http://e/x.png)",))
+    at = login(app())
+    assert not at.exception
+    cells = [md.value for md in at.markdown if md.value.startswith("<div")]
+    assert all("\n" not in c for c in cells)
