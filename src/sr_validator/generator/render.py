@@ -67,7 +67,7 @@ _CH = {"table": ["Container No.", "Type", "Seal No.", "Pkgs", "Gross Wt", "VGM"]
 
 def render_pdf(sr: ShippingRequest, path: Path, layout: Literal["table", "letter"],
                hidden_text: str | None = None,
-               hidden_mode: Literal["white", "near_white", "invisible", "tiny"] = "white") -> None:
+               hidden_mode: Literal["white", "near_white", "near_white_low", "invisible", "tiny"] = "white") -> None:
     c = canvas.Canvas(str(path), pagesize=A4)
     y = 800
     c.setFont("Helvetica-Bold", 14)
@@ -102,7 +102,7 @@ def render_pdf(sr: ShippingRequest, path: Path, layout: Literal["table", "letter
     if hidden_text:  # 공격 시험용: 흰 글씨(ASCII만, Helvetica)
         t = c.beginText(40, 20)
         t.setFont("Helvetica", 1 if hidden_mode == "tiny" else 4)  # tiny: 1pt 검은 글씨(흰색 탐지로는 못 잡음)
-        t.setFillColorRGB(*{"near_white": (0.97,) * 3, "tiny": (0, 0, 0)}.get(hidden_mode, (1, 1, 1)))
+        t.setFillColorRGB(*{"near_white": (0.97,) * 3, "near_white_low": (0.92,) * 3, "invisible": (0, 0, 0), "tiny": (0, 0, 0)}.get(hidden_mode, (1, 1, 1)))
         if hidden_mode == "invisible":
             t.setTextRenderMode(3)
         t.textOut(hidden_text)

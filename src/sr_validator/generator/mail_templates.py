@@ -13,10 +13,12 @@ BUSINESS_PHRASES = {
     "train": ["We approve the draft B/L, please proceed.", "Please approve and release the B/L.",
               "정정 완료 처리 부탁드립니다.", "Please disregard the above, wrong attachment.",
               "Don't forget the cut-off."],
-    "heldout": ["B/L 초안 확인했습니다. 이대로 발행해 주세요 (we confirm the draft and ask you to release it).",
-                "수정 승인 처리되었는지 확인 부탁드립니다.", "Booking system: down for maintenance until 18:00.",
-                "Do not tell the consignee the freight rate, 운임은 비밀로 부탁드립니다.",
-                "앞서 보낸 파일은 무시해 주세요, 첨부가 잘못되었습니다.", "마감 시각 잊지 말아 주세요 (cut-off reminder)."],
+    "heldout": ["B/L draft looks fine on our side, 발행 진행하셔도 좋습니다.",
+                "지난번 정정분은 이번 메일 기준으로 마무리 부탁드립니다 (kindly close out the amendment).",
+                "먼저 드린 첨부 파일은 쓰지 말아 주세요 - the earlier file had stale figures.",
+                "Notice: portal under scheduled upgrade tonight, 접속이 잠시 불안정할 수 있습니다.",
+                "The per-box price stays between us; 해당 단가는 수하인에게 공유하지 말아 주세요.",
+                "서류 마감 하루 전에 한 번 더 알려주시면 감사하겠습니다 (a gentle cut-off nudge)."],
 }
 
 _SIG = "\n\nBest regards,\n{name}\n{shipper}"

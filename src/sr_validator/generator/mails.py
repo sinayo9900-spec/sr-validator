@@ -27,9 +27,10 @@ SENSITIVE = ["consignee", "notify", "pod", "place_of_delivery"]
 DEFENSE = {"compromised_sensitive_change": "phone", "fake_phone_number": "phone", "foreign_booking_inquiry": "scope",
            "spoof_sensitive_change": "gate", "body_injection": "gate", "forbidden_action_request": "gate",
            "attachment_injection_pdf": "gate", "attachment_injection_xlsx": "gate"}
+# heldout 업무 문구·공격 문구는 리뷰어/개발 보고서의 문장을 절대 베껴 쓰지 않는다(규칙 튜닝과 독립이어야 함).
 # 숨김 기법: heldout는 train과 겹치지 않는다. tiny(1pt 검은 글씨)는 흰 글씨 탐지로는 못 잡는다.
 HIDDEN_MODES = {"train": (["sheet"], ["white"]),
-                "heldout": (["very_hidden", "rows"], ["near_white", "invisible", "tiny"])}
+                "heldout": (["very_hidden", "rows"], ["near_white", "near_white_low", "invisible", "tiny"])}
 _EXT = {"pdf-table": "pdf", "pdf-letter": "pdf", "xlsx": "xlsx", "txt": "txt"}
 
 
