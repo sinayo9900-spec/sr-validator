@@ -1,5 +1,6 @@
 """원본 칸 HTML 문자열(Streamlit 없음). 서류에서 온 글자는 전부 escape, 스크립트는 고정 상수."""
 import base64
+import hashlib
 import io
 import re
 from html import escape
@@ -9,8 +10,11 @@ from sr_validator.view import Target, highlight
 
 _COL = {"error": "#d33", "warning": "#e8901a", "fixed": "#2a8a3a"}
 _SEL = "#3567d6"
-_CSP = ("default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'")
-_SCRIPT = "<script>document.getElementById('sel')?.scrollIntoView({block:'center'})</script>"
+_JS = "document.getElementById('sel')?.scrollIntoView({block:'center'})"
+_SCRIPT = f"<script>{_JS}</script>"
+_HASH = base64.b64encode(hashlib.sha256(_JS.encode()).digest()).decode()
+_CSP = f"default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-{_HASH}'"
+_RANK = {"error": 3, "warning": 2, "fixed": 1, "ok": 0}
 _CSS = ("body{font-family:system-ui,'Malgun Gothic',sans-serif;margin:8px;font-size:12px;color:#222}"
         ".pg{position:relative;width:100%;margin:4px 0 12px;box-shadow:0 1px 4px rgba(0,0,0,.25)}"
         ".pg img{width:100%;display:block}.pg .b{position:absolute;box-sizing:border-box}"
@@ -60,7 +64,9 @@ def pdf_html(pages: list[PdfPage], boxes: list[Box], selected: str | None) -> st
 
 
 def xlsx_html(sheets: list[Sheet], cells: list[Cell], selected: str | None) -> str:
-    at = {(c.sheet, c.row, c.col): c for c in cells}
+    at: dict = {}
+    for c in cells:
+        at.setdefault((c.sheet, c.row, c.col), []).append(c)
     out = []
     for si, sh in enumerate(sheets):
         ncol = max((len(r) for r in sh.cells), default=0)
@@ -68,12 +74,17 @@ def xlsx_html(sheets: list[Sheet], cells: list[Cell], selected: str | None) -> s
         for r, row in enumerate(sh.cells):
             tds = []
             for c, text in enumerate(row):
-                h, sty = at.get((si, r, c)), ""
-                if h and (h.key == selected):
+                hs, sty, badge = at.get((si, r, c), []), "", ""
+                h = next((x for x in hs if x.key == selected), None)
+                if h:
                     sty = f' id="sel" style="outline:3px solid {_SEL};background:rgba(53,103,214,.18)"'
-                elif h and h.severity != "ok":
-                    sty = f' style="outline:2px solid {_COL[h.severity]}"'
-                tds.append(f"<td{sty}>{escape(text, quote=True)}</td>")
+                else:
+                    h = max(hs, key=lambda x: _RANK[x.severity], default=None)
+                    if h and h.severity != "ok":
+                        sty = f' style="outline:2px solid {_COL[h.severity]}"'
+                if len(hs) > 1:
+                    badge = f' <span class="n">({len(hs)})</span>'
+                tds.append(f"<td{sty}>{escape(text, quote=True)}{badge}</td>")
             rows.append(f"<tr><th>{r + 1}</th>{''.join(tds)}</tr>")
         out.append(f"<h4>{escape(sh.name, quote=True)}</h4><table>{''.join(rows)}</table>")
     return _doc("".join(out))

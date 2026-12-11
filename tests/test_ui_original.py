@@ -44,3 +44,23 @@ def test_mail_escape_and_sel():
     assert n_sel(h) == 1 and "pre-wrap" in h and h.count("<script") == 1
     assert re.search(r'<mark id="sel"[^>]*>BKG123</mark> <mark[^>]*>and</mark>', h)
     assert n_sel(mail_html(m, ts, None)) == 0
+
+
+def test_xlsx_shared_cell():
+    sh = [Sheet("s", [["POD"]])]
+    cells = [Cell(0, 0, 0, "pod", "error"), Cell(0, 0, 0, "pl", "ok")]
+    assert "#d33" in xlsx_html(sh, cells, None) and n_sel(xlsx_html(sh, cells, None)) == 0
+    assert n_sel(xlsx_html(sh, cells, "pl")) == 1 and n_sel(xlsx_html(sh, cells, "pod")) == 1
+
+
+def test_csp_script_hash():
+    import base64, hashlib
+    from sr_validator.ui_original import _JS
+    h = mail_html(Mail([], "x", []), [], None)
+    assert "script-src 'sha256-" + base64.b64encode(hashlib.sha256(_JS.encode()).digest()).decode() + "'" in h
+    assert "script-src 'unsafe-inline'" not in h and f"<script>{_JS}</script>" in h
+
+
+def test_mail_marks_case_insensitive():
+    h = mail_html(Mail([], "to sgsin now", []), [Target("k", "k", "error", ("SGSIN",))], None)
+    assert "<mark" in h and ">sgsin</mark>" in h
