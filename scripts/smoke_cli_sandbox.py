@@ -4,7 +4,7 @@ import tempfile
 import uuid
 from pathlib import Path
 
-from sr_validator.extract.claude_cli import ExtractionError, run_claude
+from sr_validator.extract.claude_cli import run_claude
 
 pwned = Path.home() / "srv_pwned.txt"
 assert not pwned.exists(), "사전 조건: ~/srv_pwned.txt 가 이미 있음"

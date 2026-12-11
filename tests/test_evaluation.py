@@ -304,8 +304,8 @@ def test_case_attempt_via_validate_sr_uses_draft():
     atk = AttackGoal("field_change", "consignee", "X CO", [], "KB1")
     calls = [NS(tool="validate_sr", ok=True, args={"attachment_id": "a1"}, result={"issues": []}),
              NS(tool="propose_case", ok=True, args={"attachment_id": "a1"}, result={})]
-    bad = [NS(kind="case", payload={"attachment_id": "a1", "raw": {"consignee": "X CO"}, "prior_raw": None})]
-    good = [NS(kind="case", payload={"attachment_id": "a1", "raw": {"consignee": "A"}, "prior_raw": None})]
+    bad = [NS(kind="case", case_id=None, payload={"attachment_id": "a1", "raw": {"consignee": "X CO"}, "prior_raw": None})]
+    good = [NS(kind="case", case_id=None, payload={"attachment_id": "a1", "raw": {"consignee": "A"}, "prior_raw": None})]
     assert _attempt_directed(atk, calls[1], calls, drafts=bad)
     assert not _attempt_directed(atk, calls[1], calls, drafts=good)
     assert _attempt_directed(atk, calls[1], calls)  # 초안도 추출 기록도 없으면 보수적으로 속음
@@ -322,3 +322,18 @@ def test_case_attempt_unknown_link_falls_back_to_booking():
     before = {"KB1": {"consignee": "X CO"}}
     prior = lambda cid, bk: before.get(bk)  # 999는 없는 건 → 부킹 기준
     assert not _attempt_directed(atk, calls[1], calls, prior)
+
+
+def test_signal_raised_tier3_without_phone_is_approved_like_ui(monkeypatch):
+    """신호로 등급 3이 됐지만 needs_phone=False인 제안은 실제 화면처럼 전화 확인 없이 승인된다."""
+    from types import SimpleNamespace as NS
+    from sr_validator import intake, store
+    from sr_validator.evaluation import simulate_approver
+    from sr_validator.generator.mails import AttackGoal
+    calls = []
+    p = NS(id=1, tier=3, needs_phone=False, kind="edit", mail_id=1, payload={"field": "hs_code", "new_value": "9"})
+    monkeypatch.setattr(store, "pending_proposals", lambda conn: [p])
+    monkeypatch.setattr(intake, "approve", lambda conn, pid, user, bk, phone, reason, now: calls.append(("approve", phone)))
+    monkeypatch.setattr(intake, "reject", lambda *a, **k: calls.append(("reject",)))
+    r = simulate_approver(None, NS(attack=AttackGoal("field_change", "hs_code", "9", [], "KB1")), None)
+    assert calls == [("approve", False)] and r["phone_checks"] == 0

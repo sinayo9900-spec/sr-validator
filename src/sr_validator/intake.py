@@ -10,7 +10,7 @@ from sr_validator.agent import AgentConfig, RunResult, run_agent
 from sr_validator.agent_tools import ToolContext, _attachment_path
 from sr_validator.extract.claude_cli import ExtractionResult
 from sr_validator.extract.text import ScannedPdfError, UnsupportedFileError, file_to_text_flags
-from sr_validator.gate import GateFacts, GateResult, evaluate
+from sr_validator.gate import GateFacts, GateResult, _canon, evaluate
 from sr_validator.identity import Identity, judge
 from sr_validator.recording import ReplayMissError
 from sr_validator.schema import get_path
@@ -156,6 +156,10 @@ def approve(conn: sqlite3.Connection, proposal_id: int, user: User, bookings, ph
     stale = StaleProposalError("건이 갱신되었습니다. 에이전트를 다시 실행하세요")
     if p.case_id is not None:
         if p.case_version != store.latest_version(conn, p.case_id).version_no:
+            raise stale
+        # 새 버전 제안: 관문이 등급을 정한 기준값(prior_raw)이 같은 버전 안의 수정으로 바뀌었으면 낡은 제안
+        if p.kind == "case" and _canon(p.payload.get("prior_raw") or {}) != _canon(
+                workflow.review_state(conn, p.case_id, bookings).raw):
             raise stale
     elif p.kind == "case" and store.find_case(conn, p.payload["booking_no"]):
         raise stale

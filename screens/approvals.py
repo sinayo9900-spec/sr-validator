@@ -1,5 +1,6 @@
 import json
 import re
+import unicodedata
 import sqlite3
 from datetime import UTC, datetime
 
@@ -88,6 +89,10 @@ for p in pending:
             st.text(f"{'새 버전' if p.case_id else '신규 건'}: {mk(pl.get('booking_no'))} ({mk(pl.get('filename'))})")  # file_b64·첨부 텍스트는 싣지 않는다
             if p.case_id:
                 st.text("\n".join(changes(pl)) or "(최상위 항목 변경 없음)")
+            else:  # 신규 건: 전화로 확인할 민감 항목 값을 보인다
+                raw = pl.get("raw") or {}
+                st.text("\n".join(f"⚠ {k}: {mk(raw[k]) if raw[k] is not None else '(없음)'}"
+                                   for k in raw if k.lower() in SENSITIVE_FIELDS) or "(민감 항목 없음)")
         else:
             body = mask_pii(pl.get("body") or "", allow)
             st.text(f"받는 사람: {mk(pl.get('to') or '(없음)')}\n목적: {mk(pl.get('purpose'))}")
@@ -97,8 +102,11 @@ for p in pending:
         # 원문 메일: NFKC로 정규화·개인정보 가림·근거 인용 형광펜(이스케이프는 highlight가 한다)
         evid = [pl["evidence"]] if p.kind == "edit" and pl.get("evidence") else []
         with st.expander("원문 메일"):
-            st.markdown(f"<div style='white-space:pre-wrap;font-size:13px'>{evidence_html(mail.body, evid, allow)}</div>",
+            shown = f"{mail.subject or ''}\n\n{mail.body}"  # 관문은 제목·본문·첨부에서 근거를 인정한다
+            st.markdown(f"<div style='white-space:pre-wrap;font-size:13px'>{evidence_html(shown, evid, allow)}</div>",
                         unsafe_allow_html=True)
+            if evid and unicodedata.normalize("NFKC", evid[0]) not in unicodedata.normalize("NFKC", shown):
+                st.caption("근거 인용이 메일 제목·본문에 없습니다. 첨부 서류에서 인용한 것이니 첨부를 확인하세요.")
         run = conn.execute("SELECT summary FROM agent_runs WHERE run_id=?", (p.run_id,)).fetchone()
         if run and run[0]:
             st.text(f"에이전트 요약: {mk(run[0])}")

@@ -7,7 +7,7 @@ from typing import Literal
 from urllib.parse import quote
 
 from sr_validator.gate import mask_pii
-from sr_validator.schema import ShippingRequest, get_path
+from sr_validator.schema import get_path
 from sr_validator.workflow import ReviewState
 
 Status = Literal["ok", "error", "warning", "fixed", "acked"]

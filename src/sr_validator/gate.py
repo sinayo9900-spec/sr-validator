@@ -238,6 +238,8 @@ def _evaluate(draft: ProposalDraft, facts: GateFacts, auto_tiers: frozenset[int]
     if facts.signals.risky:
         r.badges.append("의심")
         r.tier = 3 if r.tier in (1, 2) else r.tier
+        if draft.kind == "case":  # 의심 메일의 등록은 민감 항목(화주·수하인·양하항 등)을 통째로 들여오므로 전화 재확인
+            r.needs_phone = True
     if r.allowed and r.tier in auto_tiers and not r.badges and not r.needs_phone:
         r.reasons.append("자동 승인")
     return r

@@ -4,7 +4,6 @@ import hashlib
 import json
 import logging
 import math
-import subprocess
 import time
 import unicodedata
 import uuid

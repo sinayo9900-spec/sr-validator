@@ -1,6 +1,5 @@
 """Streamlit 화면 공통: 연결·로그인 상태·푸터. 쓰기는 모두 workflow를 거친다."""
 import os
-import json
 import re
 import sqlite3
 import subprocess
@@ -14,7 +13,7 @@ from sr_validator.schema import Booking, load_bookings
 from sr_validator import workflow as wf
 from sr_validator.extract.claude_cli import ExtractionError, extract_with_claude
 from sr_validator.extract.text import ENCODING_MSG, ScannedPdfError, UnsupportedFileError
-from sr_validator.store import Case, User, Version, connect, find_user, list_cases, list_contacts, run_tool_calls
+from sr_validator.store import Case, User, Version, connect, find_user, list_cases, list_contacts
 
 ROOT = Path(__file__).resolve().parents[2]
 REVIEW_PAGE = "screens/review.py"

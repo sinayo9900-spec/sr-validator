@@ -303,3 +303,11 @@ def test_r4_filename_disguised_phone():
 def test_r4_may_only_capitalised():
     blocked("KB1111111 by May 18", seen=S2)
     assert evaluate(reply("KB1111111 you may 18 containers"), facts(seen=S2)).reasons == []
+
+
+def test_risky_case_needs_phone():
+    """의심 신호가 있는 메일의 등록 제안은 민감 항목을 함께 들여오므로 전화 재확인이 필요하다."""
+    sig = Signals(["role_override"], None, [], [])
+    d = ProposalDraft("case", None, None, {"attachment_id": "a", "raw": {"consignee": "X"}, "booking_no": "KB1", "prior_raw": None})
+    r = evaluate(d, facts(sig=sig))
+    assert r.tier == 3 and r.needs_phone

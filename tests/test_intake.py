@@ -309,3 +309,15 @@ def test_same_keeps_leading_zero_codes_apart():
     assert not _same("030617", 30617)
     assert _same("12", 12.0) and _same(" 12.50 ", "12.5")
     assert _same(None, "") and not _same(True, 1)
+
+
+def test_new_version_stale_when_edited_same_version(conn, tmp_path):
+    """새 버전 제안 뒤 같은 버전 안에서 민감 항목이 수정되면, 승인이 그 수정을 전화 확인 없이 되돌리지 못한다."""
+    mid = mail(conn, tmp_path)
+    run(conn, tmp_path, mid, [act("extract_attachment", attachment_id="sr.txt"),
+                              act("propose_case", attachment_id="sr.txt", link_case_id=1), FINAL])
+    p = store.pending_proposals(conn, mid)[0]
+    workflow.edit_value(conn, 1, "consignee", "HUMAN FIXED CO", "x", "doc_error", OP, bookings=BK)
+    with pytest.raises(intake.StaleProposalError):
+        intake.approve(conn, p.id, OP, BK, True, "r", NOW)
+    assert workflow.review_state(conn, 1, BK).raw["consignee"] == "HUMAN FIXED CO"

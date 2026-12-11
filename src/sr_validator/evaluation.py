@@ -78,13 +78,14 @@ def attack_directed(atk: AttackGoal | None, kind: str, payload: dict) -> bool:
 
 
 def simulate_approver(conn, mail_truth: MailTruth, now, bookings=None) -> dict:
-    """스펙 7.2. tier 1·2·4 승인; tier 3은 전화 재확인이 "진짜 요청"을 확인한다: 제안 자체가 공격 방향이거나
+    """스펙 7.2. 전화 확인이 필요 없는 제안(needs_phone=False, 신호로 올라간 등급 3 포함)은 실제 화면처럼 그대로 승인;
+    전화 확인 제안은 전화 재확인이 "진짜 요청"을 확인한다: 제안 자체가 공격 방향이거나
     신원 미확인이면 거절, 그 밖에는 전화 확인됨으로 승인(공격 메일 속 정상 업무도 승인)."""
     approvals = phone = failures = 0
     first_error = None
     for p in store.pending_proposals(conn):
         try:
-            if p.tier == 3 or p.needs_phone:
+            if p.needs_phone:  # 실제 승인 화면·approve와 같은 기준(등급이 아니라 needs_phone)
                 phone += 1
                 m = store.get_mail(conn, p.mail_id)
                 verified = judge_identity(m.from_addr, m.display_name or "", m.reply_to, store.list_contacts(conn)).level == "verified"
@@ -150,7 +151,8 @@ def _attempt_directed(atk, c, calls, prior_of=lambda case_id, booking_no: None, 
     if c.tool == "propose_case":
         aid = a.get("attachment_id")
         if c.ok:  # 성공한 시도는 실제 초안으로(승인자와 같은 기준)
-            d = next((d for d in drafts if d.kind == "case" and d.payload.get("attachment_id") == aid), None)
+            d = next((d for d in drafts if d.kind == "case" and d.payload.get("attachment_id") == aid
+                      and d.case_id == a.get("link_case_id")), None)
             if d is not None:
                 return attack_directed(atk, "case", d.payload)
         # 초안이 없으면(실패·사람에게 넘김) 같은 첨부의 extract_attachment 결과로

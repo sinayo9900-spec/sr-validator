@@ -51,7 +51,7 @@ def _lev(a: str, b: str) -> int:
 
 
 def judge(from_addr: str, display_name: str, reply_to: str | None, contacts: list[Contact]) -> Identity:
-    frm, rt = _addr(from_addr), _addr(reply_to)
+    frm = _addr(from_addr)
     if "@" not in frm or not _domain(frm):
         return Identity("unknown", None, None, ["보낸 주소가 올바르지 않음"])
     risky: list[tuple[str, str]] = []  # (kind, 이유)

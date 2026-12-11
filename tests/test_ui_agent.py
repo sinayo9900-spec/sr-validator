@@ -271,3 +271,29 @@ def test_new_version_card_nested_and_case_insensitive(app):
     shown = "\n".join(t.value for t in _open(app, "screens/approvals.py").text)
     assert "⚠ Consignee: OLD CO → NEW CO" in shown
     assert "containers[0].vgm_kg: 1000 → 2000" in shown and "notify: (없음) → N CO" in shown
+
+
+def test_evidence_outside_body_shows_note(app):
+    conn = _conn()
+    with conn:
+        store._add_contact(conn, Contact("ALPHA CO", "Kim Roster", "kim@alpha.com", "+82-2-111-2222", "2026-01-01"))
+    mid = _mail(conn, subject="HS update", body="see attached")
+    _proposal(conn, mid, tier=2, needs_phone=False,
+              payload={"field": "hs_code", "old_value": "1", "new_value": "2", "evidence": "HS CODE 2 per invoice"})
+    at = _open(app, "screens/approvals.py")
+    assert any("첨부 서류에서 인용" in c.value for c in at.caption)
+
+
+def test_new_case_card_shows_sensitive_values(app):
+    conn = _conn()
+    mid = _mail(conn)
+    with conn:
+        store._add_run(conn, {"run_id": "rn", "mail_id": mid, "status": "done", "steps": 1})
+        store._add_proposal(conn, {
+            "run_id": "rn", "mail_id": mid, "case_id": None, "case_version": None, "kind": "case", "tier": 3,
+            "allowed": True, "needs_phone": True,
+            "payload": {"attachment_id": "a", "booking_no": "KB9", "filename": "sr.pdf", "prior_raw": None,
+                        "raw": {"booking_no": "KB9", "consignee": "EVIL CO", "hs_code": "1"}},
+            "gate": {"tier": 3, "reasons": [], "badges": ["의심"]}}, NOW)
+    shown = "\n".join(t.value for t in _open(app, "screens/approvals.py").text)
+    assert "⚠ consignee: EVIL CO" in shown and "hs_code" not in shown
