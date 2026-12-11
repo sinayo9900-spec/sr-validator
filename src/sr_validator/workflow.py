@@ -170,6 +170,7 @@ def acknowledge(conn, case_id, code: str, field: str, reason: str, user, *, book
 
 def complete(conn, case_id, user, bookings, reason: str | None = None) -> None:
     _require(user, "complete")
+    _not_completed(conn, case_id)
     st = review_state(conn, case_id, bookings)
     left = f"오류 {sum(i.severity == 'error' for i in st.unresolved)}건·미확인 경고 " \
            f"{sum(i.severity == 'warning' for i in st.unresolved)}건"

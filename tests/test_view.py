@@ -1,4 +1,5 @@
 import sys
+from types import SimpleNamespace
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import unquote
@@ -76,7 +77,7 @@ def test_string_edited_weight_still_renders_bl(env):
 def test_marks_skip_short_and_word_boundary():
     from sr_validator.view import marks_for
     rows = [Row("a", "A", "1", "error", ""), Row("b", "B", "ABC", "error", "")]
-    assert marks_for(None, rows) == {"ABC": "error"}
+    assert marks_for(SimpleNamespace(sr=SimpleNamespace(to_dict=dict)), rows) == {"ABC": "error"}
     assert highlight("ABCD ABC", {"ABC": "error"}).count("<mark") == 1
 
 
@@ -97,3 +98,20 @@ def test_fmt_container_and_cutoff():
     assert fmt_container(c) == "VRTU0951190 · 40HC · SL9245038 · 227 PKG · 7,289 kg · VGM 11,069 kg"
     assert fmt_container(Container("A", "20GP", None, None, None, None)) == "A · 20GP"
     assert fmt_cutoff("2026-12-14T16:00") == "2026-12-14 16:00"
+
+
+def test_marks_keep_plain_and_formatted_scalar(env):
+    from sr_validator.view import marks_for
+    conn, bk, u, case = env
+    st = wf.edit_value(conn, case.id, "total_packages", "1127", "t", "doc_error", u, bookings=bk)
+    st = wf.edit_value(conn, case.id, "total_gross_weight_kg", "36289", "t", "doc_error", u, bookings=bk)
+    rows = build_rows(st)
+    for r in rows:
+        if r.field in ("total_packages", "total_gross_weight_kg"):
+            r.status = "error"
+    m = marks_for(st, rows)
+    assert "1127" in m and "1,127" in m and "36289" in m and "36,289" in m
+
+
+def test_fmt_three_decimals():
+    assert fmt(0.004) == "0.004" and fmt(12.345) == "12.345" and fmt(38.40) == "38.4"

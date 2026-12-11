@@ -299,3 +299,11 @@ def test_draft_email_requires_contact_permission(conn, users, bookings, hs_case)
     with pytest.raises(PermissionError):
         wf.draft_email_with_claude(users["viewer"], st.sr, st.unresolved, runner=lambda *a, **k: calls.append(1))
     assert not calls
+
+
+def test_complete_twice_rejected(conn, users, bookings, hs_case):
+    cid = _completed(conn, users, bookings, hs_case)
+    n = len(list_history(conn, cid))
+    with pytest.raises(ValueError, match="완료된 건입니다"):
+        wf.complete(conn, cid, users["damdang"], bookings, "again")
+    assert len(list_history(conn, cid)) == n

@@ -114,7 +114,8 @@ with right:
         if ackable and r.status == "warning" and c[4].button("확인함…", key=f"ack_{r.field}"):
             st.session_state["act"] = ("ack", case.id, r.field)
         act = st.session_state.get("act")
-        if not act or act[1:] != (case.id, r.field) or not current:
+        if (not act or act[1:] != (case.id, r.field) or not current
+                or not (editable if act[0] == "edit" else ackable)):
             continue
         with st.container(border=True):
             if act[0] == "edit" and editable:
@@ -165,7 +166,7 @@ def use_claude() -> None:
         st.session_state[BODY] = wf.draft_email_with_claude(user, state.sr, list(state.unresolved))
         st.session_state["mail_note"] = ("success", f"AI가 다시 썼습니다 ({time.time() - t0:.1f}초)")
     except (ExtractionError, PermissionError) as e:
-        st.session_state["mail_note"] = ("warning", f"AI 초안을 만들지 못해 템플릿 초안을 유지합니다: {e}")
+        st.session_state["mail_note"] = ("warning", f"AI 초안을 만들지 못해 템플릿 초안을 유지합니다: {ui.md_escape(e)}")
 
 
 st.button("확인 메일 초안", on_click=use_template)

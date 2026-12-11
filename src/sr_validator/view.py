@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import quote
 
-from sr_validator.schema import ShippingRequest
+from sr_validator.schema import ShippingRequest, get_path
 from sr_validator.workflow import ReviewState
 
 Status = Literal["ok", "error", "warning", "fixed", "acked"]
@@ -36,7 +36,7 @@ def fmt(v) -> str:
     if isinstance(v, bool):
         return "예" if v else "아니오"
     if isinstance(v, (int, float)):
-        return f"{v:,.2f}".rstrip("0").rstrip(".")
+        return f"{v:,.3f}".rstrip("0").rstrip(".")
     return str(v)
 
 
@@ -113,7 +113,18 @@ def marks_for(state: ReviewState, rows: list[Row]) -> dict[str, str]:
     out = {}
     for r in rows:
         if r.status in ("error", "warning"):
-            out[r.value.split(" · ")[0] if r.field.startswith("containers") else r.value] = r.status
+            if r.field.startswith("containers"):
+                out[r.value.split(" · ")[0]] = r.status
+                continue
+            out[r.value] = r.status
+            try:
+                plain = get_path(state.sr.to_dict(), r.field)  # 원문엔 천 단위 구분 없는 값이 있을 수 있다
+            except (KeyError, IndexError, TypeError):
+                plain = None
+            if isinstance(plain, float) and plain.is_integer():
+                plain = int(plain)
+            if plain is not None and not isinstance(plain, (dict, list)):
+                out[str(plain)] = r.status
         elif r.status == "fixed":
             for k, h in state.edits.items():
                 if _under(k, r.field) and h.old_value:
