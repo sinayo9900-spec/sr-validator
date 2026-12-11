@@ -69,3 +69,16 @@ def test_string_edited_weight_still_renders_bl(env):
     conn, bk, u, case = env
     st = wf.edit_value(conn, case.id, "total_gross_weight_kg", "24500", "t", "doc_error", u, bookings=bk)
     assert "24,500" in bl_draft(st.sr)
+
+
+def test_marks_skip_short_and_word_boundary():
+    from sr_validator.view import marks_for
+    rows = [Row("a", "A", "1", "error", ""), Row("b", "B", "ABC", "error", "")]
+    assert marks_for(None, rows) == {"ABC": "error"}
+    assert highlight("ABCD ABC", {"ABC": "error"}).count("<mark") == 1
+
+
+def test_md_escape():
+    from sr_validator.ui_common import md_escape
+    assert "![" not in md_escape("![x](http://e/x.png)") and "\\[" in md_escape("![x](http://e/x.png)")
+    assert md_escape("**a**") == "\\*\\*a\\*\\*"

@@ -8,7 +8,7 @@ from sr_validator import workflow as wf
 from sr_validator.extract.claude_cli import ExtractionError
 from sr_validator.schema import load_bookings
 from sr_validator.store import connect, find_user, list_cases, list_history
-from test_ui_worklist import app, login  # noqa: F401
+from conftest import app, login  # noqa: F401
 
 
 def _db():
@@ -44,8 +44,8 @@ def test_review_edit_flow(app):  # noqa: F811
     before = _tile(at, "오류")
     next(b for b in at.button if b.key == "edit_hs_code").click()
     at.run()
-    at.text_input(key="new_value").set_value("030617")
-    at.text_input(key="edit_reason").set_value("원문 대조")
+    at.text_input(key="new_value_%d_hs_code" % cid).set_value("030617")
+    at.text_input(key=f"edit_reason_{cid}_hs_code").set_value("원문 대조")
     next(b for b in at.button if b.label == "저장 후 재검사").click()
     at.run()
     assert not at.exception
@@ -58,7 +58,7 @@ def test_review_force_complete(app):  # noqa: F811
     next(b for b in at.button if b.label == "검토 완료").click()
     at.run()
     assert any("남아 있습니다" in w.value for w in at.warning)
-    at.text_input(key="force_reason").set_value("화주 확인 예정")
+    at.text_input(key=f"force_reason_{cid}").set_value("화주 확인 예정")
     next(b for b in at.button if b.label == "사유 남기고 완료").click()
     at.run()
     assert not at.exception
@@ -72,7 +72,9 @@ def test_viewer_sees_no_edit_buttons(app):  # noqa: F811
     cid = _case_with_hs_error()
     at = _open(login(app(), "viewer"), cid)
     assert not at.exception
-    assert not [b for b in at.button if b.label in ("검토 완료", "확인함…") or (b.key or "").startswith("edit_")]
+    assert not [b for b in at.button if b.label in ("검토 완료", "확인함…", "AI로 다시 쓰기")
+                or (b.key or "").startswith("edit_")]
+    assert not [s for s in at.selectbox if s.label == "담당"]
 
 
 def test_email_ai_fallback_and_success(app, monkeypatch):  # noqa: F811
@@ -107,8 +109,32 @@ def test_ack_warning(app):  # noqa: F811
     assert w0 >= 1
     next(b for b in at.button if b.label == "확인함…").click()
     at.run()
-    at.text_input(key="ack_reason").set_value("화주 확인함")
+    at.text_input(key=f"ack_reason_{case.id}_containers[0]").set_value("화주 확인함")
     next(b for b in at.button if b.label == "확인 처리").click()
     at.run()
     assert not at.exception and _tile(at, "경고") == w0 - 1
     assert [h.kind for h in list_history(conn, case.id)][0] == "ack"
+
+
+def test_open_page_does_not_reassign(app):  # noqa: F811
+    from sr_validator.store import _set_assignee
+    conn = _db()
+    cid = list_cases(conn)[0].id
+    with conn:
+        _set_assignee(conn, cid, "viewer")
+    n = len([h for h in list_history(conn) if h.kind == "assign"])
+    at = _open(login(app(), "admin"), cid)
+    assert not at.exception
+    assert len([h for h in list_history(_db()) if h.kind == "assign"]) == n
+
+
+def test_edit_panel_not_shared_between_cases(app):  # noqa: F811
+    cid = _case_with_hs_error()
+    at = _open(login(app()), cid)
+    next(b for b in at.button if b.key == "edit_hs_code").click()
+    at.run()
+    assert any(b.label == "저장 후 재검사" for b in at.button)
+    other = next(c.id for c in list_cases(_db()) if c.id != cid)
+    at.session_state["case_id"] = other
+    at.run()
+    assert not any(b.label == "저장 후 재검사" for b in at.button)

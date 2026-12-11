@@ -25,19 +25,19 @@ def register() -> None:
             try:
                 st.session_state["pending"] = ui.register_upload(conn, user, up.name, up.getvalue())
             except (ValueError, PermissionError) as e:
-                st.error(str(e))
+                st.error(ui.md_escape(e))
         p = st.session_state.get("pending")
         if not p:
             return
         ex = p.existing_case_id
         if ex:
-            st.write(f"{p.booking_no}의 v{latest_version(conn, ex).version_no + 1}로 등록할까요?")
+            st.write(f"{ui.md_escape(p.booking_no)}의 v{latest_version(conn, ex).version_no + 1}로 등록할까요?")
         c1, c2 = st.columns(2)
         if c1.button("예(새 버전으로)" if ex else "등록"):
             try:
                 cid, _ = wf.commit_registration(conn, p, user, bookings, ex is not None, datetime.now(UTC))
             except (ValueError, PermissionError) as e:
-                st.error(str(e))
+                st.error(ui.md_escape(e))
             else:
                 del st.session_state["pending"]
                 goto_case(cid)
@@ -114,7 +114,7 @@ if group:
         by.setdefault(r[0].vessel_voyage, []).append(r)
     for vv, items in by.items():
         first = min(items, key=lambda r: left(r[0]))[0]
-        st.subheader(f"{vv}  · 마감 {first.si_cutoff}")
+        st.subheader(f"{ui.md_escape(vv)}  · 마감 {ui.md_escape(first.si_cutoff)}")
         table(items)
 else:
     table(rows)

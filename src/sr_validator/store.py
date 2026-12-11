@@ -179,22 +179,24 @@ def _add_version(conn, case_id, filename, fmt, text, extraction: ExtractionResul
     return n
 
 
-def latest_version(conn, case_id) -> Version:
-    row = conn.execute("SELECT * FROM versions WHERE case_id=? ORDER BY version_no DESC LIMIT 1",
-                       (case_id,)).fetchone()
-    if row is None:
-        raise KeyError(case_id)
+def _version_from_row(row) -> Version:
     d = dict(row)
     d["raw"] = json.loads(d.pop("raw_json"))
     return Version(**d)
 
 
+def latest_version(conn, case_id) -> Version:
+    row = conn.execute("SELECT * FROM versions WHERE case_id=? ORDER BY version_no DESC LIMIT 1",
+                       (case_id,)).fetchone()
+    if row is None:
+        raise KeyError(case_id)
+    return _version_from_row(row)
+
+
 def list_versions(conn, case_id) -> list[Version]:
     out = []
     for r in conn.execute("SELECT * FROM versions WHERE case_id=? ORDER BY version_no DESC", (case_id,)):
-        d = dict(r)
-        d["raw"] = json.loads(d.pop("raw_json"))
-        out.append(Version(**d))
+        out.append(_version_from_row(r))
     return out
 
 

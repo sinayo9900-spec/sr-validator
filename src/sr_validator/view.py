@@ -86,7 +86,9 @@ def highlight(text: str, marks: dict[str, Literal["error", "warning", "fixed"]])
     out = html.escape(text)
     if not esc:
         return out
-    pat = re.compile("|".join(re.escape(k) for k in sorted(esc, key=len, reverse=True)))
+    def alt(k):  # 값이 글자·숫자로 시작/끝나면 단어 경계에서만 맞춘다(짧은 값이 다른 낱말 속에 걸리지 않게)
+        return (r"\b" if k[0].isalnum() else "") + re.escape(k) + (r"\b" if k[-1].isalnum() else "")
+    pat = re.compile("|".join(alt(k) for k in sorted(esc, key=len, reverse=True)))
     return pat.sub(lambda m: f'<mark style="background:{_COLORS[esc[m.group(0)]]}">{m.group(0)}</mark>', out)
 
 
@@ -100,8 +102,7 @@ def marks_for(state: ReviewState, rows: list[Row]) -> dict[str, str]:
             for k, h in state.edits.items():
                 if _under(k, r.field) and h.old_value:
                     out[h.old_value] = "fixed"
-    out.pop("", None)
-    return out
+    return {k: v for k, v in out.items() if len(k) >= 3}
 
 
 def mailto_link(to: str, subject: str, body: str) -> str:

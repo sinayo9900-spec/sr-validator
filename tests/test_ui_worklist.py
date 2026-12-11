@@ -4,25 +4,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
-from seed_demo import seed  # noqa: E402
-
-APP = str(Path(__file__).parent.parent / "app.py")
-
-
-@pytest.fixture
-def app(demo, tmp_path, monkeypatch):
-    from datetime import UTC, datetime
-    seed(tmp_path / "t.db", demo, datetime.now(UTC))
-    monkeypatch.setenv("SRV_DB", str(tmp_path / "t.db"))
-    return lambda: AppTest.from_file(APP, default_timeout=60).run()
-
-
-def login(at, user="damdang", pw="demo1234"):
-    at.text_input[0].set_value(user)
-    at.text_input[1].set_value(pw)
-    at.button[0].click()
-    return at.run()
+from conftest import app, login  # noqa: E402,F401
 
 
 def test_login_required(app):

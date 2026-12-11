@@ -84,5 +84,5 @@ def test_garbage_pdf_and_cp949(tmp_path):
     (tmp_path / "k.txt").write_bytes("한글 booking".encode("cp949"))
     assert "한글" in file_to_text(tmp_path / "k.txt")
     (tmp_path / "b.txt").write_bytes(b"\xff\xfe\x00\x81")
-    with pytest.raises(UnsupportedFileError, match="텍스트 인코딩"):
+    with pytest.raises(UnsupportedFileError, match="UTF-8 또는 CP949"):
         file_to_text(tmp_path / "b.txt")

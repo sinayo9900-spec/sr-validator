@@ -1,8 +1,10 @@
 import json
+import sys
 from pathlib import Path
 from random import Random
 
 import pytest
+from streamlit.testing.v1 import AppTest
 
 from sr_validator import auth
 from sr_validator.generator.values import make_case
@@ -56,3 +58,24 @@ def demo(tmp_path):
     (d / "truth.jsonl").write_text("".join(json.dumps(t) + "\n" for t in truth), encoding="utf-8")
     (d / "extractions.jsonl").write_text("".join(json.dumps(e) + "\n" for e in ext), encoding="utf-8")
     return d
+
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+from seed_demo import seed  # noqa: E402
+
+APP = str(Path(__file__).parent.parent / "app.py")
+
+
+@pytest.fixture
+def app(demo, tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+    seed(tmp_path / "t.db", demo, datetime.now(UTC))
+    monkeypatch.setenv("SRV_DB", str(tmp_path / "t.db"))
+    return lambda: AppTest.from_file(APP, default_timeout=60).run()
+
+
+def login(at, user="damdang", pw="demo1234"):
+    at.text_input[0].set_value(user)
+    at.text_input[1].set_value(pw)
+    at.button[0].click()
+    return at.run()

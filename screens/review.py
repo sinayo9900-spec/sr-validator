@@ -36,7 +36,7 @@ def attempt(fn, *a, **k):
         r = fn(*a, **k)
         return True if r is None else r
     except (ValueError, PermissionError, wf.IncompleteError) as e:
-        st.error(str(e))
+        st.error(ui.md_escape(e))
         return False
 
 
@@ -44,19 +44,19 @@ st.page_link("screens/worklist.py", label="← 작업 목록")
 versions = list_versions(conn, case.id)
 state = wf.review_state(conn, case.id, bookings)
 top = st.columns([3, 2, 2, 2, 2, 2])
-top[0].markdown(f"**{case.booking_no}** · {case.vessel_voyage} · {case.pol}→{case.pod}")
+top[0].text(f"{case.booking_no} · {case.vessel_voyage} · {case.pol}→{case.pod}")
 top[0].text(f"화주 {case.shipper}")
-top[1].markdown(f"상태 **{case.status}**")
+top[1].text(f"상태 {case.status}")
 editors = [u.username for u in list_users(conn) if can(u.role, "edit")]
 if can(user.role, "assign") and case.status != "완료":
-    opts = ["(미배정)"] + editors
+    opts = ["(미배정)"] + editors + ([case.assignee] if case.assignee and case.assignee not in editors else [])
     pick = top[2].selectbox("담당", opts, index=opts.index(case.assignee) if case.assignee in opts else 0,
                             key=f"assign_{case.id}")
     if pick != (case.assignee or "(미배정)"):
         if attempt(wf.assign, conn, case.id, None if pick == "(미배정)" else pick, user):
             st.rerun()
 else:
-    top[2].markdown(f"담당 **{NAMES.get(case.assignee, case.assignee) if case.assignee else '-'}**")
+    top[2].text(f"담당 {NAMES.get(case.assignee, case.assignee) if case.assignee else '-'}")
 vno = top[3].selectbox("버전", [v.version_no for v in versions], format_func=lambda n: f"v{n}",
                        key=f"ver_{case.id}")
 color = ui.COLORS[wf.urgency(case, now)]
@@ -82,7 +82,7 @@ t[0].metric("오류", sum(i.severity == "error" for i in state.unresolved))
 t[1].metric("경고", sum(i.severity == "warning" for i in state.unresolved))
 t[2].metric("정상", count("ok") + count("fixed") + count("acked"))
 t[3].caption(f"추출: {v.extractor} · {v.seconds:.1f}초 · "
-             f"{'-' if v.cost_usd is None else f'${v.cost_usd:.2f}'}")
+             f"{'-' if v.cost_usd is None else f'${v.cost_usd:.4f}'}")
 
 editable = current and can(user.role, "edit")
 ackable = current and can(user.role, "ack")
@@ -105,25 +105,25 @@ with right:
         c[2].text(ICON[r.status])
         c[3].text(r.reason)
         if editable and c[4].button("✏️", key=f"edit_{r.field}"):
-            st.session_state["act"] = ("edit", r.field)
+            st.session_state["act"] = ("edit", case.id, r.field)
         if ackable and r.status == "warning" and c[4].button("확인함…", key=f"ack_{r.field}"):
-            st.session_state["act"] = ("ack", r.field)
+            st.session_state["act"] = ("ack", case.id, r.field)
         act = st.session_state.get("act")
-        if not act or act[1] != r.field or not current:
+        if not act or act[1:] != (case.id, r.field) or not current:
             continue
         with st.container(border=True):
             if act[0] == "edit" and editable:
                 path = r.field
                 if r.field.startswith("containers["):
-                    path += "." + st.selectbox("항목", SUBFIELDS, key="subfield")
+                    path += "." + st.selectbox("항목", SUBFIELDS, key=f"subfield_{case.id}_{r.field}")
                 try:
                     cur = get_path(state.raw, path)
                 except (KeyError, IndexError, TypeError):
                     cur = None
-                new = st.text_input("새 값", value="" if cur is None else str(cur), key=f"new_value")
-                reason = st.text_input("사유", key="edit_reason")
+                new = st.text_input("새 값", value="" if cur is None else str(cur), key=f"new_value_{case.id}_{path}")
+                reason = st.text_input("사유", key=f"edit_reason_{case.id}_{r.field}")
                 rt = st.radio("사유 종류", list(REASONS), format_func=REASONS.get, horizontal=True,
-                              key="edit_rt")
+                              key=f"edit_rt_{case.id}_{r.field}")
                 if st.button("저장 후 재검사"):
                     if not reason.strip():
                         st.error("사유를 입력하세요.")
@@ -132,7 +132,7 @@ with right:
                         del st.session_state["act"]
                         st.rerun()
             elif act[0] == "ack" and ackable:
-                reason = st.text_input("확인 사유", key="ack_reason")
+                reason = st.text_input("확인 사유", key=f"ack_reason_{case.id}_{r.field}")
                 if st.button("확인 처리"):
                     if not reason.strip():
                         st.error("사유를 입력하세요.")
@@ -198,11 +198,11 @@ if current and case.status != "완료" and can(user.role, "complete"):
             st.session_state.pop(f"force_{case.id}", None)
             st.rerun()
         if err:
-            st.error(str(err))
+            st.error(ui.md_escape(err))
     if st.session_state.get(f"force_{case.id}"):
         e, w = (sum(i.severity == s for i in state.unresolved) for s in ("error", "warning"))
         st.warning(f"오류 {e}건·미확인 경고 {w}건이 남아 있습니다. 사유를 남기면 그대로 완료할 수 있습니다.")
-        why = st.text_input("완료 사유", key="force_reason")
+        why = st.text_input("완료 사유", key=f"force_reason_{case.id}")
         if st.button("사유 남기고 완료"):
             if not why.strip():
                 st.error("사유를 입력하세요.")
