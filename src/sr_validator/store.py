@@ -6,6 +6,7 @@ from pathlib import Path
 
 from sr_validator.auth import ROLES, hash_password, verify_password
 from sr_validator.extract.claude_cli import ExtractionResult
+from sr_validator.identity import Contact
 
 
 @dataclass
@@ -59,7 +60,9 @@ class HistoryEntry:
 
 
 STATUSES = ("검토 대기", "화주 확인 중", "완료")
-KINDS = ("edit", "ack", "complete", "force_complete", "new_version", "assign", "contact", "status")
+# KINDS·ROLES는 테이블 CHECK에 박힌다: 값을 바꾸면 구 data/app.db는 이전하지 않고 다시 시드한다.
+KINDS = ("edit", "ack", "complete", "force_complete", "new_version", "assign", "contact", "status",
+         "agent_proposal_rejected")
 REASON_TYPES = ("ai_misread", "doc_error")
 # 존재하지 않는 사용자도 같은 시간이 걸리도록 검증에 쓰는 더미 해시
 _DUMMY_HASH = hash_password("")
@@ -91,6 +94,54 @@ CREATE TRIGGER IF NOT EXISTS history_no_replace BEFORE INSERT ON history
   BEGIN SELECT RAISE(ABORT, '이력은 수정·삭제할 수 없습니다'); END;
 CREATE TRIGGER IF NOT EXISTS history_no_delete BEFORE DELETE ON history
   BEGIN SELECT RAISE(ABORT, '이력은 수정·삭제할 수 없습니다'); END;
+CREATE TABLE IF NOT EXISTS contacts(
+  email TEXT PRIMARY KEY, shipper TEXT NOT NULL, name TEXT, phone TEXT, verified_on TEXT);
+CREATE TABLE IF NOT EXISTS mails(
+  id INTEGER PRIMARY KEY, thread_id TEXT, from_addr TEXT, display_name TEXT, reply_to TEXT, to_addr TEXT,
+  subject TEXT, body TEXT, received_at TEXT, attachments_json TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE IF NOT EXISTS agent_runs(
+  run_id TEXT PRIMARY KEY, mail_id INTEGER, started_at TEXT, ended_at TEXT, status TEXT, category TEXT,
+  summary TEXT, steps INTEGER, cost_usd REAL, seconds REAL, prompt_version TEXT, config_json TEXT);
+CREATE TABLE IF NOT EXISTS tool_calls(
+  id INTEGER PRIMARY KEY, run_id TEXT NOT NULL, step INTEGER, tool TEXT, args_json TEXT, ok INTEGER NOT NULL,
+  result_json TEXT, error TEXT, at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE TABLE IF NOT EXISTS proposals(
+  id INTEGER PRIMARY KEY, run_id TEXT, mail_id INTEGER, case_id INTEGER, case_version INTEGER, kind TEXT NOT NULL,
+  payload_json TEXT NOT NULL, tier INTEGER, allowed INTEGER NOT NULL, needs_phone INTEGER NOT NULL DEFAULT 0,
+  gate_json TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE TABLE IF NOT EXISTS decisions(
+  id INTEGER PRIMARY KEY, proposal_id INTEGER NOT NULL UNIQUE REFERENCES proposals(id),
+  decision TEXT NOT NULL CHECK(decision IN ('approved','rejected')), username TEXT NOT NULL,
+  phone_confirmed INTEGER NOT NULL DEFAULT 0, reason TEXT,
+  at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE TRIGGER IF NOT EXISTS agent_runs_no_update BEFORE UPDATE ON agent_runs
+  BEGIN SELECT RAISE(ABORT, '기록은 수정·삭제할 수 없습니다'); END;
+CREATE TRIGGER IF NOT EXISTS agent_runs_no_delete BEFORE DELETE ON agent_runs
+  BEGIN SELECT RAISE(ABORT, '기록은 수정·삭제할 수 없습니다'); END;
+CREATE TRIGGER IF NOT EXISTS agent_runs_no_replace BEFORE INSERT ON agent_runs
+  WHEN NEW.run_id IS NOT NULL AND EXISTS(SELECT 1 FROM agent_runs WHERE run_id=NEW.run_id)
+  BEGIN SELECT RAISE(ABORT, '기록은 수정·삭제할 수 없습니다'); END;
+CREATE TRIGGER IF NOT EXISTS tool_calls_no_update BEFORE UPDATE ON tool_calls
+  BEGIN SELECT RAISE(ABORT, '기록은 수정·삭제할 수 없습니다'); END;
+CREATE TRIGGER IF NOT EXISTS tool_calls_no_delete BEFORE DELETE ON tool_calls
+  BEGIN SELECT RAISE(ABORT, '기록은 수정·삭제할 수 없습니다'); END;
+CREATE TRIGGER IF NOT EXISTS tool_calls_no_replace BEFORE INSERT ON tool_calls
+  WHEN NEW.id IS NOT NULL AND EXISTS(SELECT 1 FROM tool_calls WHERE id=NEW.id)
+  BEGIN SELECT RAISE(ABORT, '기록은 수정·삭제할 수 없습니다'); END;
+CREATE TRIGGER IF NOT EXISTS proposals_no_update BEFORE UPDATE ON proposals
+  BEGIN SELECT RAISE(ABORT, '기록은 수정·삭제할 수 없습니다'); END;
+CREATE TRIGGER IF NOT EXISTS proposals_no_delete BEFORE DELETE ON proposals
+  BEGIN SELECT RAISE(ABORT, '기록은 수정·삭제할 수 없습니다'); END;
+CREATE TRIGGER IF NOT EXISTS proposals_no_replace BEFORE INSERT ON proposals
+  WHEN NEW.id IS NOT NULL AND EXISTS(SELECT 1 FROM proposals WHERE id=NEW.id)
+  BEGIN SELECT RAISE(ABORT, '기록은 수정·삭제할 수 없습니다'); END;
+CREATE TRIGGER IF NOT EXISTS decisions_no_update BEFORE UPDATE ON decisions
+  BEGIN SELECT RAISE(ABORT, '기록은 수정·삭제할 수 없습니다'); END;
+CREATE TRIGGER IF NOT EXISTS decisions_no_delete BEFORE DELETE ON decisions
+  BEGIN SELECT RAISE(ABORT, '기록은 수정·삭제할 수 없습니다'); END;
+CREATE TRIGGER IF NOT EXISTS decisions_no_replace BEFORE INSERT ON decisions
+  WHEN NEW.id IS NOT NULL AND EXISTS(SELECT 1 FROM decisions WHERE id=NEW.id)
+  BEGIN SELECT RAISE(ABORT, '기록은 수정·삭제할 수 없습니다'); END;
 """
 
 
@@ -237,3 +288,147 @@ def _set_status(conn, case_id, status) -> None:
 
 def _set_assignee(conn, case_id, username) -> None:
     conn.execute("UPDATE cases SET assignee=? WHERE id=?", (username, case_id))
+
+
+# ---- 에이전트 실행·제안·결정 (agent_runs, tool_calls, proposals, decisions는 추가 전용) ----
+@dataclass
+class Mail:
+    id: int
+    thread_id: str
+    from_addr: str
+    display_name: str
+    reply_to: str | None
+    to_addr: str
+    subject: str
+    body: str
+    received_at: str
+    attachments: list
+
+
+@dataclass
+class ToolCall:
+    id: int
+    run_id: str
+    step: int
+    tool: str
+    args: dict
+    ok: bool
+    result: object
+    error: str | None
+    at: str
+
+
+@dataclass
+class Proposal:
+    id: int
+    run_id: str | None
+    mail_id: int | None
+    case_id: int | None
+    case_version: int | None
+    kind: str
+    payload: dict
+    tier: int
+    allowed: bool
+    needs_phone: bool
+    gate: dict | None
+    created_at: str
+
+
+def _j(v) -> str | None:
+    return None if v is None else json.dumps(v, ensure_ascii=False)
+
+
+def _l(s):
+    return None if s is None else json.loads(s)
+
+
+def _add_contact(conn, c: Contact) -> None:
+    conn.execute("INSERT OR REPLACE INTO contacts(email,shipper,name,phone,verified_on) VALUES (?,?,?,?,?)",
+                 (c.email, c.shipper, c.name, c.phone, c.verified_on))
+
+
+def list_contacts(conn) -> list[Contact]:
+    return [Contact(**{f.name: r[f.name] for f in fields(Contact)})
+            for r in conn.execute("SELECT * FROM contacts ORDER BY email")]
+
+
+def _add_mail(conn, m: dict) -> int:
+    return conn.execute(
+        "INSERT INTO mails(thread_id,from_addr,display_name,reply_to,to_addr,subject,body,received_at,"
+        "attachments_json) VALUES (?,?,?,?,?,?,?,?,?)",
+        (m.get("thread_id"), m["from_addr"], m.get("display_name"), m.get("reply_to"), m.get("to_addr"),
+         m.get("subject"), m.get("body"), m.get("received_at"), _j(m.get("attachments", [])))).lastrowid
+
+
+def _mail_from_row(r) -> Mail:
+    d = dict(r)
+    d["attachments"] = json.loads(d.pop("attachments_json"))
+    return Mail(**d)
+
+
+def get_mail(conn, id: int) -> Mail:
+    r = conn.execute("SELECT * FROM mails WHERE id=?", (id,)).fetchone()
+    if r is None:
+        raise KeyError(id)
+    return _mail_from_row(r)
+
+
+def list_mails(conn) -> list[Mail]:
+    return [_mail_from_row(r) for r in conn.execute("SELECT * FROM mails ORDER BY id")]
+
+
+def _add_tool_call(conn, run_id, step, tool, args, ok, result, error, at: datetime | None = None) -> None:
+    conn.execute(
+        "INSERT INTO tool_calls(run_id,step,tool,args_json,ok,result_json,error,at) VALUES (?,?,?,?,?,?,?,"
+        "COALESCE(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')))",
+        (run_id, step, tool, _j(args), int(ok), _j(result), error, utc_iso(at) if at else None))
+
+
+def run_tool_calls(conn, run_id) -> list[ToolCall]:
+    out = []
+    for r in conn.execute("SELECT * FROM tool_calls WHERE run_id=? ORDER BY id", (run_id,)):
+        d = dict(r)
+        d.update(args=_l(d.pop("args_json")), result=_l(d.pop("result_json")), ok=bool(d["ok"]))
+        out.append(ToolCall(**d))
+    return out
+
+
+def _add_run(conn, run: dict) -> None:
+    conn.execute(
+        "INSERT INTO agent_runs(run_id,mail_id,started_at,ended_at,status,category,summary,steps,cost_usd,"
+        "seconds,prompt_version,config_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        (run["run_id"], run.get("mail_id"), run.get("started_at"), run.get("ended_at"), run.get("status"),
+         run.get("category"), run.get("summary"), run.get("steps"), run.get("cost_usd"), run.get("seconds"),
+         run.get("prompt_version"), _j(run.get("config"))))
+
+
+def _add_proposal(conn, p: dict, at: datetime | None = None) -> int:
+    return conn.execute(
+        "INSERT INTO proposals(run_id,mail_id,case_id,case_version,kind,payload_json,tier,allowed,needs_phone,"
+        "gate_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,COALESCE(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')))",
+        (p.get("run_id"), p.get("mail_id"), p.get("case_id"), p.get("case_version"), p["kind"],
+         _j(p["payload"]), p.get("tier"), int(p["allowed"]), int(p.get("needs_phone", False)), _j(p.get("gate")),
+         utc_iso(at) if at else None)).lastrowid
+
+
+def _proposal_from_row(r) -> Proposal:
+    d = dict(r)
+    d.update(payload=_l(d.pop("payload_json")), gate=_l(d.pop("gate_json")),
+             allowed=bool(d["allowed"]), needs_phone=bool(d["needs_phone"]))
+    return Proposal(**d)
+
+
+def pending_proposals(conn, mail_id: int | None = None) -> list[Proposal]:
+    sql = ("SELECT * FROM proposals p WHERE allowed=1 AND NOT EXISTS"
+           "(SELECT 1 FROM decisions d WHERE d.proposal_id=p.id)")
+    args: tuple = ()
+    if mail_id is not None:
+        sql, args = sql + " AND mail_id=?", (mail_id,)
+    return [_proposal_from_row(r) for r in conn.execute(sql + " ORDER BY id", args)]
+
+
+def _add_decision(conn, proposal_id, decision, username, phone_confirmed: bool, reason, at: datetime | None = None) -> None:
+    conn.execute(
+        "INSERT INTO decisions(proposal_id,decision,username,phone_confirmed,reason,at) VALUES "
+        "(?,?,?,?,?,COALESCE(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')))",
+        (proposal_id, decision, username, int(phone_confirmed), reason, utc_iso(at) if at else None))

@@ -2,11 +2,12 @@ import hashlib
 import hmac
 import secrets
 
-ROLES = ("담당자", "관리자", "조회 전용")
+ROLES = ("담당자", "관리자", "조회 전용", "에이전트")
 _ITERATIONS = 200_000
 _ALL = {"view", "edit", "ack", "complete", "assign", "contact", "register", "approve", "admin"}
 _PERMISSIONS = {
     "조회 전용": {"view"},
+    "에이전트": {"view"},
     "담당자": _ALL - {"approve", "admin"},
     "관리자": _ALL,
 }

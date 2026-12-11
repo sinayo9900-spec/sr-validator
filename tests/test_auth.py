@@ -27,3 +27,9 @@ ACTIONS = ["view", "edit", "ack", "complete", "assign", "contact", "register", "
   + [("관리자", a, True) for a in ACTIONS])
 def test_can(role, action, ok):
     assert can(role, action) is ok
+
+
+def test_agent_role():
+    from sr_validator.auth import can
+    assert can("에이전트", "view") and not any(
+        can("에이전트", a) for a in ["edit", "ack", "complete", "assign", "contact", "register", "approve", "admin"])
