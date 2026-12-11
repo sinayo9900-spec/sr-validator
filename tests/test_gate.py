@@ -258,3 +258,36 @@ def test_rollback_to_original_consignee_is_tier3():
 def test_filenames_not_domains():
     assert evaluate(reply("SR_KB1111111.pdf 잘 받았습니다, invoice.xlsx 도 확인"), facts(seen=S2)).allowed
     blocked("SR_KB1111111.pdf evil-portal.example", seen=S2)
+
+
+# --- fix round 3 ---
+from sr_validator import gate as _gate
+
+
+@pytest.mark.parametrize("body", ["KB1111111 오후 3시까지 보내주세요", "KB1111111 24시간 이내 회신 부탁드립니다"])
+def test_r3_no_crash(body):
+    evaluate(reply(body), facts(seen=S2))  # must not raise
+
+
+def test_r3_hour_with_date_checked():
+    blocked("KB1111111 cut-off Dec 18 12시", seen=S2)
+    assert evaluate(reply("KB1111111 cut-off Dec 18 10시"), facts(seen=S2)).allowed
+    assert evaluate(reply("KB1111111 18 Dec 10시"), facts(seen=S2)).allowed
+    blocked("KB1111111 19 Dec 10시", seen=S2)
+
+
+def test_r3_space_split_phone_blocked():
+    blocked("KB1111111 call +82 70 00 01 23", seen=S2)
+    assert evaluate(reply("KB1111111 cut-off 2026-12-20T12:00, 12,000 KGS"), facts(seen=S2)).allowed
+
+
+def test_r3_fail_closed(monkeypatch):
+    def boom(*a):
+        raise RuntimeError("x")
+    monkeypatch.setattr(_gate, "_reply_checks", boom)
+    r = evaluate(reply("KB1111111"), facts(seen=S2))
+    assert (r.tier, r.allowed, r.reasons) == (4, False, ["관문 오류(차단)"])
+
+
+def test_r3_filename_digits_and_honorifics():
+    assert evaluate(reply("KB1111111 attached m0001-SR.pdf, Mr.Kim Ms.Park"), facts(seen=S2)).allowed

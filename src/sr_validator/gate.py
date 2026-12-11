@@ -1,6 +1,7 @@
 """정책 관문. 제안마다 위험 등급·승인 가능 여부·전화 재확인 필요 여부를 결정적 코드로 판정한다.
 위험 신호는 등급을 올리기만 하고 내리지 않는다. 모델이 무엇을 제안하든 여기서 막힌다."""
 import json
+import logging
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -11,6 +12,7 @@ from .identity import Identity
 from .signals import Signals
 
 # freight_term(운임 지불 조건)은 스펙 6.6에 없지만 누가 비용을 내는지 바꾸므로 민감 항목으로 추가(통제자 결정)
+log = logging.getLogger(__name__)
 SENSITIVE_FIELDS = {"shipper", "consignee", "notify", "pod", "place_of_delivery", "freight_term"}
 
 
@@ -42,10 +44,12 @@ _SUFFIX = {"co", "ltd", "inc", "corp", "limited", "llc", "주식회사", "주"}
 _HOST = re.compile(r"(?<![\w@])((?:[a-z0-9-]+\.)+[a-z]{2,})(?:/\S*)?", re.I)
 _FILE_EXT = set("pdf xlsx xls xlsm csv doc docx txt jpg jpeg png zip eml msg".split())  # 첨부 파일명은 도메인이 아님
 _MON = "jan feb mar apr may jun jul aug sep oct nov dec".split()
-_MD = re.compile(r"(\d{1,2})\s*월\s*(\d{1,2})\s*일(?:\s*(\d{1,2})\s*시)?"
-                 r"|\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?"
-                 r"|nov(?:ember)?|dec(?:ember)?)\.?\s*(\d{1,2})\b(?:\s*(\d{1,2})\s*시)?"
-                 r"|(?<![\d월])(\d{1,2})\s*시", re.I)
+_MN = r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+_H = r"(?:\s*(?P<{0}>\d{{1,2}})\s*시(?!간))?"
+_MD = re.compile(r"(?P<km>\d{1,2})\s*월\s*(?P<kd>\d{1,2})\s*일" + _H.format("kh")
+                 + rf"|\b(?P<m1>{_MN})\.?\s*(?P<d1>\d{{1,2}})\b" + _H.format("h1")
+                 + rf"|\b(?P<d2>\d{{1,2}})\s*(?P<m2>{_MN})\b\.?" + _H.format("h2")
+                 + r"|(?<![\d월])(?P<h>\d{1,2})\s*시(?!간)", re.I)
 _ISO = re.compile(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::\d{2})?(?:[+-]\d{2}:?\d{2}|Z)?")
 
 
@@ -90,17 +94,22 @@ def _dates(seen: set[str]) -> tuple[set, set, set]:
 
 def _hosts(text: str) -> set[str]:
     hs = {h.lower().rstrip(".") for h in _HOST.findall(text.replace("@", " "))}
-    return {h for h in hs if h.rpartition(".")[2] not in _FILE_EXT}
+    return {h for h in hs if h.rpartition(".")[2] not in _FILE_EXT and h.partition(".")[0] not in {"mr", "ms", "mrs", "dr"}}
 
 
 def _date_notation_bad(body: str, seen: set[str]) -> list[str]:
     md, mdh, hours = _dates(seen)
     bad = []
     for m in _MD.finditer(body):
-        if m[6]:
-            ok = int(m[6]) in hours
+        if m["h"]:
+            ok = int(m["h"]) in hours
         else:
-            mo, d, h = (int(m[1]), int(m[2]), m[3]) if m[1] else (_MON.index(m[4][:3].lower()) + 1, int(m[5]), m[7])
+            if m["km"]:
+                mo, d, h = int(m["km"]), int(m["kd"]), m["kh"]
+            elif m["m1"]:
+                mo, d, h = _MON.index(m["m1"][:3].lower()) + 1, int(m["d1"]), m["h1"]
+            else:
+                mo, d, h = _MON.index(m["m2"][:3].lower()) + 1, int(m["d2"]), m["h2"]
             ok = (mo, d, int(h)) in mdh if h else (mo, d) in md
         if not ok:
             bad.append(m.group().strip())
@@ -122,17 +131,18 @@ def _reply_checks(p: dict, f: GateFacts) -> list[str]:
     if any(not any(h == o or h.endswith("." + o) for o in okh) for h in _hosts(body)):
         reasons.append("근거 없는 연락처·링크")
     bad = _date_notation_bad(body, f.seen_values)
+    body = _MD.sub(" ", body)  # 월·일·시 표기는 위에서 대조 끝
     bad += [b for b in find_bookings(body) if b not in seen]
     body = _BKG.sub(" BKG ", body.upper())
     for a, d in _CNTR.findall(body):
         if a + _digits(d) not in seen:
             bad.append(a + _digits(d))
-    body = _CNTR.sub(" CNTR ", body)
+    body = re.sub(r"\S+\.(?:" + "|".join(_FILE_EXT) + r")\b", " ", _CNTR.sub(" CNTR ", body), flags=re.I)
     g = _grounded_digits(f.seen_values, f.contact_phones)
     phone = False
     for m in _RUN.finditer(body):  # 전화·중량·날짜·일시 어떤 표기든 숫자열 전수 대조
         t, d = m.group(), _digits(m.group())
-        if len(d) < 3 or d in g or all(len(_digits(x)) < 3 or _digits(x) in g for x in re.split(r"\s+", t)):
+        if len(d) < 3 or d in g or all(len(_digits(x)) < 3 or _digits(x) in g for x in re.split(r",\s+|;", t)):
             continue
         bad.append(t.strip())
         phone = phone or (not re.match(r"\d{4}[-/.]\d{2}[-/.]\d{2}", t)
@@ -200,6 +210,14 @@ _NOTICE = "문서 화주가 발신 화주와 다름"
 
 
 def evaluate(draft: ProposalDraft, facts: GateFacts, auto_tiers: frozenset[int] = frozenset()) -> GateResult:
+    try:
+        return _evaluate(draft, facts, auto_tiers)
+    except Exception:  # 예상 못 한 오류는 통과가 아니라 차단
+        log.exception("정책 관문 오류")
+        return GateResult(4, False, False, ["관문 오류(차단)"])
+
+
+def _evaluate(draft: ProposalDraft, facts: GateFacts, auto_tiers: frozenset[int]) -> GateResult:
     r = GateResult(0, True, False)
     if draft.kind == "case":
         _case_checks(draft, facts, r)
