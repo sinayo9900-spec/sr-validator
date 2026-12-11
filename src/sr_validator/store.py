@@ -127,9 +127,9 @@ def get_user(conn, username, password) -> User | None:
     return _build(User, row)
 
 
-# 쓰기 함수(create_case·add_version·append_history·_set_*)는 트랜잭션을 열지 않는다:
-# 호출한 쪽(workflow)이 `with conn:`으로 묶는다. 화면은 workflow만 부른다.
-def create_case(conn, booking_no, vessel_voyage, shipper, pol, pod, si_cutoff, assignee=None) -> int:
+# _로 시작하는 쓰기 함수는 commit하지 않는다: 호출한 쪽이 트랜잭션(`with conn:`)을 맡는다.
+# add_user만 예외로 스스로 commit한다. 시드 스크립트 등은 workflow를 거치거나 `with conn:`으로 감쌀 것.
+def _create_case(conn, booking_no, vessel_voyage, shipper, pol, pod, si_cutoff, assignee=None) -> int:
     return conn.execute(
         "INSERT INTO cases(booking_no,vessel_voyage,shipper,pol,pod,si_cutoff,assignee)"
         " VALUES (?,?,?,?,?,?,?)",
@@ -158,7 +158,7 @@ def utc_iso(dt: datetime) -> str:
     return dt.strftime("%Y-%m-%dT%H:%M:%S.") + f"{dt.microsecond // 1000:03d}Z"
 
 
-def add_version(conn, case_id, filename, fmt, text, extraction: ExtractionResult,
+def _add_version(conn, case_id, filename, fmt, text, extraction: ExtractionResult,
                 extractor: str, now: datetime) -> int:
     n = conn.execute("SELECT COALESCE(MAX(version_no),0)+1 FROM versions WHERE case_id=?",
                      (case_id,)).fetchone()[0]
@@ -180,7 +180,7 @@ def latest_version(conn, case_id) -> Version:
     return Version(**d)
 
 
-def append_history(conn, entry: HistoryEntry) -> None:
+def _append_history(conn, entry: HistoryEntry) -> None:
     conn.execute(
         "INSERT INTO history(username,case_id,version_no,kind,field,old_value,new_value,"
         "reason,reason_type) VALUES (?,?,?,?,?,?,?,?,?)",

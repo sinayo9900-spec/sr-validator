@@ -10,7 +10,7 @@ from sr_validator.extract.text import file_to_text
 from sr_validator.pipeline import check_raw
 from sr_validator.schema import Booking, Issue, ShippingRequest, get_path, set_path
 from sr_validator.store import (REASON_TYPES, Case, HistoryEntry, Version,
-                                _set_assignee, _set_status, add_version, append_history, create_case,
+                                _set_assignee, _set_status, _add_version, _append_history, _create_case,
                                 find_case, get_case, latest_version, list_history)
 
 SEOUL = ZoneInfo("Asia/Seoul")  # si_cutoff 문자열(타임존 없음)은 서울 현지 시각으로 본다
@@ -53,7 +53,7 @@ def _require(user, action: str) -> None:
 def _log(conn, user, case_id, version_no, kind, field=None, old=None, new=None,
          reason=None, reason_type=None) -> None:
     # 호출한 쪽의 `with conn:` 안에서 실행된다(store 쓰기 함수는 트랜잭션을 열지 않음)
-    append_history(conn, HistoryEntry(0, "", user.username, case_id, version_no, kind, field,
+    _append_history(conn, HistoryEntry(0, "", user.username, case_id, version_no, kind, field,
                                       old, new, reason, reason_type))
 
 
@@ -62,7 +62,8 @@ def _need_aware(now: datetime) -> None:
         raise ValueError("now는 타임존이 있는 시각이어야 합니다")
 
 
-def prepare_registration(path: Path, user, extractor=extract_with_claude, *, conn) -> Pending:
+def prepare_registration(path: Path, user, extractor=extract_with_claude, *, conn,
+                         extractor_name: str | None = None) -> Pending:
     """파일 읽기·추출만 한다(DB 쓰기 없음). 같은 부킹번호 건이 있으면 existing_case_id로 알려 준다."""
     _require(user, "register")
     path = Path(path)
@@ -70,13 +71,14 @@ def prepare_registration(path: Path, user, extractor=extract_with_claude, *, con
     ext = extractor(text)
     booking_no = check_raw(ext.raw, {})[0].booking_no
     existing = find_case(conn, booking_no) if booking_no else None
-    name = "claude-cli" if extractor is extract_with_claude else getattr(extractor, "__name__", "custom")
+    f = getattr(extractor, "func", extractor)  # functools.partial 벗기기
+    name = extractor_name or ("claude-cli" if f is extract_with_claude else getattr(f, "__name__", "custom"))
     return Pending(path.name, path.suffix.lower().lstrip("."), text, ext, name, booking_no,
                    existing.id if existing else None)
 
 
-def _add_version(conn, cid, p: Pending, user, now) -> int:
-    v = add_version(conn, cid, p.filename, p.fmt, p.text, p.extraction, p.extractor, now)
+def _new_version(conn, cid, p: Pending, user, now) -> int:
+    v = _add_version(conn, cid, p.filename, p.fmt, p.text, p.extraction, p.extractor, now)
     _log(conn, user, cid, v, "new_version", new=f"v{v}")
     return v
 
@@ -91,7 +93,7 @@ def commit_registration(conn, pending: Pending, user, bookings: dict[str, Bookin
             cid = pending.existing_case_id
             if get_case(conn, cid).booking_no != pending.booking_no:
                 raise ValueError("부킹번호가 연결할 건과 다릅니다")
-            v = _add_version(conn, cid, pending, user, now)
+            v = _new_version(conn, cid, pending, user, now)
             _set_status(conn, cid, "검토 대기")
             return cid, v
         if not pending.booking_no:
@@ -102,9 +104,9 @@ def commit_registration(conn, pending: Pending, user, bookings: dict[str, Bookin
         b = bookings.get(pending.booking_no)
         cutoff = b.si_cutoff if b else (now + timedelta(hours=24)).astimezone(SEOUL).strftime("%Y-%m-%dT%H:%M")
         src = b or sr
-        cid = create_case(conn, pending.booking_no, src.vessel_voyage, src.shipper, src.pol,
+        cid = _create_case(conn, pending.booking_no, src.vessel_voyage, src.shipper, src.pol,
                           src.pod, cutoff)
-        return cid, _add_version(conn, cid, pending, user, now)
+        return cid, _new_version(conn, cid, pending, user, now)
 
 
 def review_state(conn, case_id: int, bookings: dict[str, Booking]) -> ReviewState:

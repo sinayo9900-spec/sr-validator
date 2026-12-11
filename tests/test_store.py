@@ -5,15 +5,15 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from sr_validator.extract.claude_cli import ExtractionResult
-from sr_validator.store import (HistoryEntry, add_user, add_version, append_history, connect,
-                                create_case, find_case, get_case, get_user, latest_version,
+from sr_validator.store import (HistoryEntry, add_user, _add_version, _append_history, connect,
+                                _create_case, find_case, get_case, get_user, latest_version,
                                 list_cases, list_history, _set_assignee, _set_status)
 
 NOW = datetime(2026, 12, 1, 9, 0)
 
 
 def mkcase(conn):
-    return create_case(conn, "KB1234567", "SUNRISE STAR 2612E", "ACME", "BUSAN", "JAKARTA", "2026-12-05")
+    return _create_case(conn, "KB1234567", "SUNRISE STAR 2612E", "ACME", "BUSAN", "JAKARTA", "2026-12-05")
 
 
 def entry(case_id, reason="r"):
@@ -32,7 +32,7 @@ def test_connect_creates_parent_and_is_idempotent(tmp_path):
 def test_history_is_append_only(tmp_path):
     conn = connect(tmp_path / "a.db")
     cid = mkcase(conn)
-    append_history(conn, entry(cid))
+    _append_history(conn, entry(cid))
     with pytest.raises(sqlite3.DatabaseError, match="이력은 수정·삭제할 수 없습니다"):
         conn.execute("UPDATE history SET reason='x'")
     with pytest.raises(sqlite3.DatabaseError, match="이력은 수정·삭제할 수 없습니다"):
@@ -45,10 +45,10 @@ def test_history_is_append_only(tmp_path):
 
 def test_history_at_filled_by_db_and_newest_first(tmp_path):
     conn = connect(tmp_path / "a.db")
-    c1, c2 = mkcase(conn), create_case(conn, "B2", "V", "S", "P", "D", "2026-12-06")
-    append_history(conn, entry(c1, "first"))
-    append_history(conn, entry(c2, "second"))
-    append_history(conn, entry(c1, "third"))
+    c1, c2 = mkcase(conn), _create_case(conn, "B2", "V", "S", "P", "D", "2026-12-06")
+    _append_history(conn, entry(c1, "first"))
+    _append_history(conn, entry(c2, "second"))
+    _append_history(conn, entry(c1, "third"))
     allh = list_history(conn)
     assert [h.reason for h in allh] == ["third", "second", "first"]
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", allh[0].at)
@@ -60,8 +60,8 @@ def test_versions_increment(tmp_path):
     conn = connect(tmp_path / "a.db")
     cid = mkcase(conn)
     ex = ExtractionResult(raw={"pod": "서울 JAKARTA"}, cost_usd=0.01, seconds=1.5)
-    assert add_version(conn, cid, "a.txt", "txt", "t", ex, "claude", NOW) == 1
-    assert add_version(conn, cid, "b.txt", "txt", "t2", ex, "claude", NOW) == 2
+    assert _add_version(conn, cid, "a.txt", "txt", "t", ex, "claude", NOW) == 1
+    assert _add_version(conn, cid, "b.txt", "txt", "t2", ex, "claude", NOW) == 2
     v = latest_version(conn, cid)
     assert v.version_no == 2 and v.raw == {"pod": "서울 JAKARTA"} and v.cost_usd == 0.01
     assert "서울" in conn.execute("SELECT raw_json FROM versions").fetchone()[0]
@@ -86,8 +86,8 @@ def test_created_at_utc_z(tmp_path):
     conn = connect(tmp_path / "a.db")
     cid = mkcase(conn)
     ex = ExtractionResult(raw={}, cost_usd=None, seconds=0.1)
-    add_version(conn, cid, "a", "txt", "t", ex, "c", datetime(2026, 12, 1, 9, 0))
-    add_version(conn, cid, "a", "txt", "t", ex, "c",
+    _add_version(conn, cid, "a", "txt", "t", ex, "c", datetime(2026, 12, 1, 9, 0))
+    _add_version(conn, cid, "a", "txt", "t", ex, "c",
                 datetime(2026, 12, 1, 18, 0, tzinfo=timezone(timedelta(hours=9))))
     rows = conn.execute("SELECT created_at FROM versions ORDER BY version_no").fetchall()
     assert [r[0] for r in rows] == ["2026-12-01T09:00:00.000Z"] * 2

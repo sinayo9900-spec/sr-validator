@@ -1,3 +1,4 @@
+from functools import partial
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -131,7 +132,7 @@ def test_commit_rolls_back(conn, tmp_path, users, clean_sr, bookings, monkeypatc
     p = wf.prepare_registration(mkfile(tmp_path), users["damdang"], extractor=fake(clean_sr.to_dict()), conn=conn)
     def boom(*a, **k):
         raise RuntimeError("fail")
-    monkeypatch.setattr(wf, "add_version", boom)
+    monkeypatch.setattr(wf, "_add_version", boom)
     with pytest.raises(RuntimeError):
         wf.commit_registration(conn, p, users["damdang"], bookings, link=False, now=NOW)
     assert list_cases(conn) == []
@@ -243,3 +244,22 @@ def test_urgency():
 def test_time_left_is_seoul_local():
     c = type("C", (), {"si_cutoff": "2026-12-11T09:00"})()  # == NOW in Seoul
     assert wf.time_left(c, NOW) == timedelta(0)
+
+
+def test_commits_visible_to_new_connection(tmp_path, conn, users, hs_case, bookings):
+    cid, _ = hs_case
+    wf.edit_value(conn, cid, "hs_code", "030617", "r", "doc_error", users["damdang"], bookings=bookings)
+    other = connect(tmp_path / "a.db")
+    assert get_case(other, cid).booking_no == "KB0001"
+    assert [h.kind for h in list_history(other, cid)] == ["edit", "new_version"]
+
+
+def test_extractor_name(conn, tmp_path, users, clean_sr):
+    raw = clean_sr.to_dict()
+    def ext(text, tag=0):
+        return ExtractionResult(raw, None, 0.0)
+    f = mkfile(tmp_path)
+    assert wf.prepare_registration(f, users["damdang"], extractor=partial(ext, tag=1),
+                                   conn=conn).extractor == "ext"
+    assert wf.prepare_registration(f, users["damdang"], extractor=ext, conn=conn,
+                                   extractor_name="x").extractor == "x"
