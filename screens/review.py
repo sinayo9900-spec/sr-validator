@@ -63,10 +63,7 @@ color = ui.COLORS[wf.urgency(case, now)]
 top[4].markdown(f"<span style='color:{color};font-weight:600'>마감 {ui.remaining(case, now)}</span>",
                 unsafe_allow_html=True)
 n_hist = len(list_history(conn, case.id))
-if (ui.ROOT / "screens" / "history.py").exists():
-    top[5].page_link("screens/history.py", label=f"수정 이력 ({n_hist})")
-else:
-    top[5].caption(f"수정 이력 ({n_hist})")
+top[5].page_link("screens/history.py", label=f"수정 이력 ({n_hist})")
 
 current = vno == versions[0].version_no
 if not current:  # 과거 버전: 그 버전의 추출 결과만 읽기 전용으로 보여 준다

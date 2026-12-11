@@ -97,3 +97,21 @@ def remaining(case, now) -> str:
 def md_escape(s) -> str:
     """서류에서 온 값을 st.markdown에 넣기 전에: 링크·이미지·강조가 렌더되지 않게 구두점을 이스케이프."""
     return re.sub(r"([!-/:-@\[-`{-~])", r"\\\1", " ".join(str(s).split()))
+
+
+def _csv_cell(v) -> str:
+    """엑셀이 수식으로 실행하지 않게: = + - @ 탭 CR로 시작하는 셀 앞에 작은따옴표."""
+    s = "" if v is None else str(v)
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
+
+
+def history_csv(rows: list[dict]) -> bytes:
+    """UTF-8 BOM(엑셀 호환) CSV. rows는 모두 같은 키를 가진 dict."""
+    import csv
+    import io
+    buf = io.StringIO(newline="")
+    if rows:
+        w = csv.DictWriter(buf, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows({k: _csv_cell(v) for k, v in r.items()} for r in rows)
+    return b"\xef\xbb\xbf" + buf.getvalue().encode("utf-8")

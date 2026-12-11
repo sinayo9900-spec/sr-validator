@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import streamlit as st
 
 from sr_validator import ui_common as ui
@@ -12,8 +10,7 @@ try:
     if user:
         pages = [st.Page("screens/worklist.py", title="작업 목록", default=True)]
         pages.append(st.Page(ui.REVIEW_PAGE, title="검토"))
-        if Path(__file__).with_name("screens").joinpath("history.py").exists():
-            pages.append(st.Page("screens/history.py", title="수정 이력"))
+        pages.append(st.Page("screens/history.py", title="수정 이력"))
     pg = st.navigation(pages, position="top" if user else "hidden")
     if user:
         c1, c2, c3 = st.columns([8, 3, 1])
