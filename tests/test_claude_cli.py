@@ -129,3 +129,12 @@ def test_extract_uses_safe_flags():
     calls, r = _capture()
     extract_with_claude("t", runner=r)
     assert calls[0][1:] == SAFE_FLAGS
+
+
+def test_cmd_exe_rejects_system_prompt(monkeypatch):
+    monkeypatch.setattr("shutil.which", lambda n: "C:/x/claude.CMD")
+    calls, r = _capture()
+    with pytest.raises(ExtractionError, match="명령줄"):
+        run_claude("x", runner=r, system_prompt="S")
+    run_claude("x", runner=r)
+    assert len(calls) == 1

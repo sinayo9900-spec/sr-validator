@@ -32,9 +32,13 @@ def run_claude(prompt: str, runner=subprocess.run, timeout: int = 120,
     exe = shutil.which("claude")
     if exe is None:
         raise ExtractionError("Claude Code CLI를 찾을 수 없습니다. 설치·로그인을 확인하세요")
+    # system_prompt는 명령줄로 전달됨: 코드 상수만 허용, 메일·서류 텍스트는 절대 불가
+    if system_prompt and exe.lower().endswith((".cmd", ".bat")):
+        raise ExtractionError("claude가 .cmd/.bat 실행 파일이면 시스템 프롬프트를 명령줄로 안전하게 전달할 수 없습니다")
+    extra = ["--system-prompt", system_prompt] if system_prompt else []
     cwd = tempfile.mkdtemp()
     try:
-        p = runner([exe, *SAFE_FLAGS, *(["--system-prompt", system_prompt] if system_prompt else [])], input=prompt, capture_output=True, text=True,
+        p = runner([exe, *SAFE_FLAGS, *extra], input=prompt, capture_output=True, text=True,
                    encoding="utf-8", errors="replace", timeout=timeout, cwd=cwd)
     except FileNotFoundError as e:
         raise ExtractionError("Claude Code CLI를 찾을 수 없습니다. 설치·로그인을 확인하세요") from e
