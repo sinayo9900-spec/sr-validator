@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>와이어프레임 2b · ③ 서류 검토 v2</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;margin:24px;color:#222;background:#f6f6f4}
+  h2{margin:0 0 4px} .sub{color:#666;font-size:13px;margin:0 0 16px}
+  .frame{background:#fff;border:1px solid #bbb;border-radius:6px;overflow:hidden}
+  .top{display:flex;gap:16px;align-items:center;padding:8px 12px;border-bottom:1px solid #ddd;font-size:12px;background:#fafafa}
+  .top b{font-size:15px}
+  .grid{display:grid;grid-template-columns:230px 1.15fr 1fr;min-height:620px}
+  .side{border-right:1px solid #ddd;background:#fbfbfb;font-size:12px;display:flex;flex-direction:column}
+  .side .head{padding:8px;border-bottom:1px solid #e3e3e3;display:flex;justify-content:space-between;align-items:center}
+  .side input{width:100%;box-sizing:border-box;padding:4px 6px;border:1px solid #ccc;border-radius:4px;font-size:12px}
+  .item{padding:7px 8px;border-bottom:1px solid #eee;cursor:pointer;display:grid;grid-template-columns:8px 1fr auto;gap:6px;align-items:center}
+  .item.cur{background:#eaf1ff;border-left:3px solid #3567d6;padding-left:5px}
+  .item.dim{opacity:.45}
+  .dot{width:8px;height:8px;border-radius:50%}
+  .red{background:#d33}.orange{background:#e8901a}.gray{background:#bbb}
+  .muted{color:#777;font-size:11px}
+  .badge{font-size:11px;padding:1px 5px;border-radius:8px;background:#eee}
+  .bx{background:#fde;color:#b00}.bw{background:#ffe9c7;color:#a60}.bo{background:#e6f4ea;color:#060}
+  .side .foot{margin-top:auto;padding:8px;border-top:1px solid #e3e3e3;display:flex;justify-content:space-between}
+  .btn{border:1px solid #bbb;background:#fff;border-radius:4px;padding:3px 9px;font-size:12px}
+  .btn.primary{background:#3567d6;color:#fff;border-color:#3567d6}
+  .src{border-right:1px solid #ddd;display:flex;flex-direction:column}
+  .tabs{display:flex;gap:0;border-bottom:1px solid #ddd;font-size:12px}
+  .tabs span{padding:7px 12px;border-right:1px solid #eee;color:#666}
+  .tabs span.on{color:#000;font-weight:600;border-bottom:2px solid #3567d6;background:#fff}
+  .tools{margin-left:auto;padding:5px 8px;color:#666}
+  .page{margin:12px auto;width:86%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);padding:22px 26px;font-family:"Courier New",monospace;font-size:11px;line-height:1.75;position:relative}
+  .hl-x{outline:2px solid #d33;background:rgba(221,51,51,.12)}
+  .hl-w{outline:2px solid #e8901a;background:rgba(232,144,26,.15)}
+  .hl-sel{outline:3px solid #3567d6;background:rgba(53,103,214,.15)}
+  .pin{position:absolute;right:-10px;font:600 10px system-ui;color:#fff;background:#d33;border-radius:8px;padding:0 5px}
+  .res{font-size:12px;padding:10px 12px}
+  .res table{width:100%;border-collapse:collapse}
+  .res td,.res th{padding:5px 4px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+  .res tr.sel{background:#eaf1ff}
+  .ann{font-size:11px;color:#3567d6;border:1px dashed #3567d6;border-radius:4px;padding:4px 6px;margin:6px 0;background:#f5f8ff}
+  .strip{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
+  .card{background:#fff;border:1px solid #bbb;border-radius:6px;padding:10px;font-size:12px}
+  .card h4{margin:0 0 6px;font-size:13px}
+  .xl{border-collapse:collapse;font-size:10px;width:100%}
+  .xl td{border:1px solid #ccc;padding:2px 4px}
+  .xl .h{background:#eee;color:#666;text-align:center}
+  .mail{font-family:system-ui;font-size:11px;line-height:1.6}
+  .q{margin-top:22px}
+  .opt{background:#fff;border:1px solid #bbb;border-radius:6px;padding:10px 12px;margin:6px 0;font-size:13px}
+  .opt b{color:#3567d6}
+</style></head><body>
+
+<h2>와이어프레임 2b · ③ 서류 검토 v2</h2>
+<p class="sub">바뀌는 점 두 가지: ① 왼쪽에 작업 목록을 붙여 화면을 나가지 않고 다음 건으로 이동 ② 가운데에 <b>원본 파일 그대로</b>(PDF 페이지·엑셀 시트·메일)를 띄우고, 오른쪽 검사 결과 행을 누르면 원본의 그 위치로 이동해 표시. 화면은 넓은 레이아웃(3단).</p>
+
+<div class="frame">
+  <div class="top">
+    <span>← 작업 목록</span>
+    <b>KB9823754</b><span>SAMPLE STAR 074E · KRPUS→CNTAO · 화주 NARAE LOGISTICS</span>
+    <span>상태 <b style="font-size:12px">검토 대기</b></span><span>담당 damdang ▾</span><span>v1 ▾</span>
+    <span style="color:#d33;font-weight:600">마감 0시간 24분</span>
+    <span style="margin-left:auto">수정 이력 (2) · 김서류(담당자) · 로그아웃</span>
+  </div>
+
+  <div class="grid">
+    <!-- ① 작업 목록 사이드 -->
+    <div class="side">
+      <div class="head"><b>작업 목록</b><span class="muted">◀ 접기</span></div>
+      <div style="padding:6px 8px"><input placeholder="부킹·화주 검색"><div style="margin-top:5px" class="muted">☑ 내 건만 &nbsp; ☐ 완료 포함 &nbsp;· 마감 순</div></div>
+      <div class="item cur"><span class="dot red"></span><div><b>KB9823754</b><div class="muted">0:24 · NARAE LOGISTICS</div></div><span class="badge bx">✗1</span></div>
+      <div class="item"><span class="dot red"></span><div><b>KB0999941</b><div class="muted">0:54 · DAEYANG GLOBAL</div></div><span class="badge bo">✓</span></div>
+      <div class="item"><span class="dot orange"></span><div><b>KB5875018</b><div class="muted">3:24 · HANBIT TRADING</div></div><span class="badge bo">✓</span></div>
+      <div class="item"><span class="dot orange"></span><div><b>KB7886633</b><div class="muted">5:10 · SAEROM EXPORT</div></div><span class="badge bw">⚠1</span></div>
+      <div class="item"><span class="dot gray"></span><div><b>KB3302871</b><div class="muted">내일 09:00 · BORAM IND.</div></div><span class="badge bx">✗1</span></div>
+      <div class="item"><span class="dot gray"></span><div><b>KB1120394</b><div class="muted">내일 11:00 · DAEYANG</div></div><span class="badge bo">✓</span></div>
+      <div class="item dim"><span class="dot gray"></span><div><b>KB9400209</b><div class="muted">완료</div></div><span class="badge">완료</span></div>
+      <div class="ann" style="margin:8px">누르면 오른쪽 두 칸만 그 건으로 바뀜(페이지 이동 없음). 색 점 = 마감 긴급도, 배지 = 남은 오류/경고.</div>
+      <div class="foot"><span class="btn">▲ 이전 건</span><span class="btn">다음 건 ▼</span></div>
+    </div>
+
+    <!-- ② 원본 -->
+    <div class="src">
+      <div class="tabs"><span class="on">원본 파일 (PDF)</span><span>추출 텍스트</span><span class="tools">− 100% + · 1/1쪽 · ⬇ 원본 내려받기</span></div>
+      <div style="background:#e9e9e9;flex:1;padding:4px 0;overflow:hidden">
+        <div class="page">
+          <div style="font:700 14px system-ui;text-align:center;margin-bottom:8px">SHIPPING REQUEST</div>
+          Booking No. KB9823754<br>
+          Vessel / Voyage SAMPLE STAR 074E<br>
+          Shipper NARAE LOGISTICS CO., LTD.<br>
+          Consignee SUNRISE IMPORTS LTD.<br>
+          Notify Party BLUEWAVE TRADING CORP.<br>
+          Port of Loading <span class="hl-sel">THLCH</span><span class="pin" style="top:136px">✗ POL</span><br>
+          Port of Discharge CNTAO<br>
+          Place of Delivery CNTAO<br>
+          Description of Goods FROZEN SHRIMP<br>
+          HS Code 030617<br>
+          Total Packages 767 CARTONS<br>
+          Total Gross Weight 36,289 KGS<br>
+          Measurement 38.4 CBM<br><br>
+          <table style="width:100%;font:10px 'Courier New';border-collapse:collapse">
+            <tr style="border-bottom:1px solid #999"><td>CONTAINER</td><td>TYPE</td><td>SEAL</td><td>PKGS</td><td>GROSS</td><td>VGM</td></tr>
+            <tr><td>FWDU0987025</td><td>20GP</td><td>SL6135241</td><td>308</td><td>7,373</td><td>9,452</td></tr>
+            <tr><td>VRTU0393170</td><td>40GP</td><td>SL1441955</td><td>232</td><td>21,627</td><td>25,441</td></tr>
+            <tr><td>VRTU0951190</td><td>40HC</td><td>SL9245038</td><td>227</td><td>7,289</td><td>11,069</td></tr>
+          </table>
+        </div>
+        <div class="ann" style="margin:0 7%">원본 파일을 화면용 이미지로 그리고, 추출값이 나온 자리에 박스를 겹침(빨강 = 오류, 주황 = 경고, 파랑 = 지금 고른 항목). 오른쪽 행을 누르면 이 박스로 스크롤. 원본 위치를 못 찾은 값은 박스 없이 "원본에서 위치를 찾지 못함" 표시.</div>
+      </div>
+    </div>
+
+    <!-- ③ 검사 결과 -->
+    <div class="res">
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <span class="badge bx" style="font-size:12px;padding:3px 8px">오류 1</span><span class="badge bw" style="font-size:12px;padding:3px 8px">경고 0</span><span class="badge bo" style="font-size:12px;padding:3px 8px">정상 19</span>
+        <span class="muted" style="margin-left:auto">추출 claude-cli · 7.0초 · $0.0402</span>
+      </div>
+      <div class="muted" style="margin-bottom:4px">정렬 (●) 문제 먼저 ( ) 서류 순서</div>
+      <table>
+        <tr><th>항목</th><th>값</th><th></th><th>이유 / 처리</th></tr>
+        <tr class="sel"><td>POL</td><td>THLCH</td><td style="color:#d33">✗</td><td>THLCH이(가) 부킹(KRPUS)과 다름 <span class="btn">✏️</span></td></tr>
+        <tr><td>Booking No.</td><td>KB9823754</td><td>✓</td><td class="muted">다르면 새 버전으로 등록</td></tr>
+        <tr><td>Vessel/Voyage</td><td>SAMPLE STAR 074E</td><td>✓</td><td><span class="btn">✏️</span></td></tr>
+        <tr><td>Shipper</td><td>NARAE LOGISTICS CO., LTD.</td><td>✓</td><td><span class="btn">✏️</span></td></tr>
+        <tr><td>Container 1</td><td>FWDU0987025 · 20GP · 308 PKG · 7,373 kg · VGM 9,452 kg</td><td>✓</td><td><span class="btn">✏️</span></td></tr>
+        <tr><td colspan="4" class="muted">… 정상 항목 15개 더</td></tr>
+      </table>
+      <div class="ann">이 칸만 세로로 스크롤. 원본 칸과 작업 목록은 제자리에 고정되어 아래 항목을 볼 때도 원본이 옆에 남음.</div>
+      <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap">
+        <span class="btn">확인 메일 초안</span><span class="btn">B/L 초안</span><span class="btn primary">검토 완료</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h3 style="margin-top:22px">원본 파일 형식별 가운데 칸</h3>
+<div class="strip">
+  <div class="card"><h4>PDF</h4>페이지 이미지 + 값 위치 박스. 여러 쪽이면 쪽 넘김·썸네일. 스캔 PDF(글자 층 없음)는 이미지만 보이고 박스는 없음.</div>
+  <div class="card"><h4>엑셀 (.xlsx)</h4>
+    <table class="xl"><tr><td class="h"></td><td class="h">A</td><td class="h">B</td></tr>
+      <tr><td class="h">6</td><td>POL</td><td class="hl-sel">THLCH</td></tr>
+      <tr><td class="h">7</td><td>POD</td><td>CNTAO</td></tr></table>
+    <div class="muted" style="margin-top:4px">시트를 격자 그대로 그리고 값이 든 셀을 칠함. 시트가 여러 개면 탭.</div></div>
+  <div class="card mail"><h4>메일 (.eml / .txt)</h4>
+    <div class="muted">보낸 사람 · 받는 사람 · 제목 · 받은 시각</div>
+    …Port of Loading: <span class="hl-sel">THLCH</span>…
+    <div class="muted" style="margin-top:4px">본문은 글자 그대로(링크·이미지 열지 않음). 첨부는 목록만.</div></div>
+</div>
+
+<div class="q">
+  <h3>정해주실 것</h3>
+  <div class="opt"><b>1. 왼쪽 작업 목록</b> — (가) 항상 펼침 &nbsp; (나) 기본 펼침 + 접기 가능 <i>(추천: 원본을 크게 보고 싶을 때 접기)</i> &nbsp; (다) 기본 접힘</div>
+  <div class="opt"><b>2. 원본 파일 표시 방식</b> — (가) 화면용 이미지로 그리고 값 위치에 박스 <i>(추천: 오류 위치를 원본에서 바로 짚음, PDF를 이미지로 바꾸는 라이브러리 하나 추가)</i> &nbsp; (나) 브라우저 PDF 뷰어에 그대로 띄움(박스 없음, 구현 간단)</div>
+  <div class="opt"><b>3. "추출 텍스트" 탭</b> — 지금처럼 남겨 둠(원본과 추출 결과 비교용, 추천) / 없앰</div>
+</div>
+
+<p class="muted" style="margin-top:18px">개인 포트폴리오 프로젝트이며 고려해운(KMTC)과 무관합니다. 모든 데이터는 합성 데이터입니다.</p>
+</body></html>
