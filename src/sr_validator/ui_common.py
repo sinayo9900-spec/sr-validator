@@ -62,7 +62,7 @@ def load_bookings_default() -> dict[str, Booking]:
 def register_upload(conn, user, filename: str, data: bytes, extractor=extract_with_claude) -> wf.Pending:
     """업로드 바이트를 임시 파일로 저장해 prepare_registration을 부른다. 실패는 한국어 메시지의 ValueError."""
     if len(data) > wf.MAX_FILE_BYTES:
-        raise ValueError("파일이 너무 큽니다(10MB 이하)")
+        raise ValueError(wf.TOO_BIG_MSG)
     d = Path(tempfile.mkdtemp())
     tmp = d / Path(filename).name  # 원래 확장자를 유지하고 경로 성분은 버린다
     try:

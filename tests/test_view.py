@@ -115,3 +115,13 @@ def test_marks_keep_plain_and_formatted_scalar(env):
 
 def test_fmt_three_decimals():
     assert fmt(0.004) == "0.004" and fmt(12.345) == "12.345" and fmt(38.40) == "38.4"
+
+
+def test_targets_candidates(env):
+    from sr_validator.view import targets
+    conn, bk, u, case = env
+    st = wf.edit_value(conn, case.id, "total_packages", "1127", "t", "doc_error", u, bookings=bk)
+    rows = build_rows(st)
+    t = {x.key: x for x in targets(st, rows)}["total_packages"]
+    assert "1127" in t.candidates and "1,127" in t.candidates
+    assert all(len(c) >= 3 for x in targets(st, rows) for c in x.candidates)

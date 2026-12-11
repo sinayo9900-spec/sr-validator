@@ -108,28 +108,41 @@ def highlight(text: str, marks: dict[str, Literal["error", "warning", "fixed"]])
     return pat.sub(lambda m: f'<mark style="background:{_COLORS[esc[m.group(0)]]}">{m.group(0)}</mark>', out)
 
 
-def marks_for(state: ReviewState, rows: list[Row]) -> dict[str, str]:
-    """원문에서 찾을 값 → 상태. 고친 항목은 원문에 남은 옛 값을 표시한다."""
-    out = {}
+@dataclass
+class Target:
+    key: str
+    label: str
+    severity: Literal["error", "warning", "fixed", "ok"]
+    candidates: tuple[str, ...]
+
+
+def targets(state: ReviewState, rows: list[Row]) -> list[Target]:
+    """원문에서 찾을 값. 고친 항목(fixed)은 원문에 남은 옛 값, 나머지는 현재 값(평문·표시 값)."""
+    out = []
     for r in rows:
-        if r.status in ("error", "warning"):
-            if r.field.startswith("containers"):
-                out[r.value.split(" · ")[0]] = r.status
-                continue
-            out[r.value] = r.status
+        if r.status == "fixed":
+            cands = [h.old_value for k, h in state.edits.items() if _under(k, r.field) and h.old_value]
+        elif r.field == "containers":
+            cands = []
+        elif r.field.startswith("containers"):
+            cands = [r.value.split(" · ")[0]]
+        else:
             try:
                 plain = get_path(state.sr.to_dict(), r.field)  # 원문엔 천 단위 구분 없는 값이 있을 수 있다
             except (KeyError, IndexError, TypeError):
                 plain = None
             if isinstance(plain, float) and plain.is_integer():
                 plain = int(plain)
-            if plain is not None and not isinstance(plain, (dict, list)):
-                out[str(plain)] = r.status
-        elif r.status == "fixed":
-            for k, h in state.edits.items():
-                if _under(k, r.field) and h.old_value:
-                    out[h.old_value] = "fixed"
-    return {k: v for k, v in out.items() if len(k) >= 3}
+            cands = [r.value] + ([str(plain)] if plain is not None and not isinstance(plain, (dict, list)) else [])
+        cands = tuple(c for c in dict.fromkeys(cands) if len(c) >= 3)
+        sev = r.status if r.status in ("error", "warning", "fixed") else "ok"
+        out.append(Target(r.field, r.label, sev, cands))
+    return out
+
+
+def marks_for(state: ReviewState, rows: list[Row]) -> dict[str, str]:
+    """원문에서 찾을 값 → 상태(ok 제외)."""
+    return {c: t.severity for t in targets(state, rows) if t.severity != "ok" for c in t.candidates}
 
 
 def mailto_link(to: str, subject: str, body: str) -> str:

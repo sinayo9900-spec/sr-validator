@@ -16,6 +16,7 @@ from sr_validator.store import (REASON_TYPES, Case, HistoryEntry, Version,
 
 SEOUL = ZoneInfo("Asia/Seoul")  # si_cutoff 문자열(타임존 없음)은 서울 현지 시각으로 본다
 MAX_FILE_BYTES = 10 * 1024 * 1024
+TOO_BIG_MSG = "파일이 너무 큽니다(10MB 이하)"
 _DENIED = {"register": "등록", "edit": "수정", "ack": "확인", "complete": "완료 처리",
            "assign": "배정", "contact": "연락 기록"}
 
@@ -76,7 +77,7 @@ def prepare_registration(path: Path, user, extractor=extract_with_claude, *, con
     _require(user, "register")
     path = Path(path)
     if path.exists() and path.stat().st_size > MAX_FILE_BYTES:  # 없는 파일은 file_to_text가 형식 오류로 알린다
-        raise ValueError("파일이 너무 큽니다(10MB 이하)")
+        raise ValueError(TOO_BIG_MSG)
     text = file_to_text(path)
     data = path.read_bytes()
     ext = extractor(text)
