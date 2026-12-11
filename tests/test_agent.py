@@ -249,3 +249,8 @@ def test_history_args_neutralised(conn, tmp_path):
 def test_prompt_scopes_values_and_workflow():
     t = _load_system_prompt()
     assert "extract_attachment" in t and "validate_sr" in t and "lookup_booking" in t and "cut-off" in t
+
+
+def test_prompt_link_case_and_notfound_lines():
+    t = _load_system_prompt()
+    assert "link_case_id" in t and "do not repeat that booking number" in t
