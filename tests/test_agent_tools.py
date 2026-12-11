@@ -135,7 +135,7 @@ def test_extract_cached_cost_seen(ctx_A):
     run_tool(ctx_A, "extract_attachment", {"attachment_id": "a1"})
     assert len(ctx_A.calls) == 1 and r.data["raw"]["booking_no"] == "KB0001" and r.data["hidden_flags"] == []
     assert ctx_A.extract_cost_usd == pytest.approx(0.05)
-    assert {"KB0001", "12000", "12,000"} <= ctx_A.seen_values
+    assert {"KB0001", "12000", "12,000"} <= ctx_A.doc_values
 
 
 def test_validate_scope(conn, tmp_path):
@@ -182,3 +182,60 @@ def test_agent_user_cannot_write(conn):
 
 def test_descriptions_have_negative_example():
     assert len(TOOLS) == 8 and all("쓰지 마세요" in t.description for t in TOOLS.values())
+
+
+# ---- fix round 1 ----
+def _raw_ctx(conn, tmp_path, bno, level="verified"):
+    c = make(conn, tmp_path, level)
+    c.extractor = lambda t: ExtractionResult(ShippingRequest(booking_no=bno, hs_code="030617", total_packages=12000).to_dict(), 0.0, 1.0)
+    run_tool(c, "extract_attachment", {"attachment_id": "a1"})
+    return c
+
+
+def test_propose_case_scope(conn, tmp_path):
+    same = "이 첨부로는 등록 제안을 만들 수 없습니다"
+    errs = []
+    for bno, lvl in (("KB0002", "verified"), ("KB0001", "unknown"), ("KB9999", "verified"), (None, "verified")):
+        c = _raw_ctx(conn, tmp_path, bno, lvl)
+        r = run_tool(c, "propose_case", {"attachment_id": "a1"})
+        errs.append(r.error)
+        assert not r.ok and not c.drafts
+    assert set(errs) == {same}
+    c = _raw_ctx(conn, tmp_path, "kb 0001", "verified")
+    assert run_tool(c, "propose_case", {"attachment_id": "a1"}).ok
+
+
+def test_doc_values_separate(ctx_A):
+    run_tool(ctx_A, "extract_attachment", {"attachment_id": "a1"})
+    run_tool(ctx_A, "validate_sr", {"attachment_id": "a1"})
+    assert "030617" not in ctx_A.seen_values and "12000" not in ctx_A.seen_values
+    assert {"030617", "12000"} <= ctx_A.doc_values
+    run_tool(ctx_A, "lookup_booking", {"booking_no": "KB0001"})
+    assert "V 1E" in ctx_A.seen_values
+
+
+def test_booking_no_normalised(ctx_A):
+    assert run_tool(ctx_A, "lookup_booking", {"booking_no": " kb-00 01 "}).ok
+
+
+def test_small_numbers_not_seen(ctx_A):
+    run_tool(ctx_A, "lookup_booking", {"booking_no": "KB0001"})
+    assert "2" not in ctx_A.seen_values and "0" not in ctx_A.seen_values
+
+
+def test_find_case_no_assignee(ctx_A):
+    r = run_tool(ctx_A, "find_case", {"booking_no": "KB0001"})
+    assert r.ok and "assignee" not in r.data["case"]
+
+
+def test_case_scope_prefers_booking_table(conn, tmp_path):
+    c = make(conn, tmp_path)
+    cid = store.find_case(conn, "KB0001").id
+    c.bookings = {**BK, "KB0001": Booking("KB0001", "V", B, "KRPUS", "VNSGN", {}, "x")}
+    assert run_tool(c, "draft_reply", {"purpose": "ack", "body": "b", "case_id": cid}).error == "찾을 수 없습니다"
+
+
+def test_cannot_edit_booking_no(ctx_A):
+    cid = store.find_case(ctx_A.conn, "KB0001").id
+    r = run_tool(ctx_A, "propose_edit", {"case_id": cid, "field": "booking_no", "new_value": "KB0002", "evidence": "e"})
+    assert not r.ok and "부킹번호는 수정할 수 없습니다" in r.error

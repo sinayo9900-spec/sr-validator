@@ -2,6 +2,7 @@
 범위(화주)·수신자는 결정론적 코드가 정한다."""
 import logging
 import re
+import unicodedata
 import sqlite3
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -52,6 +53,7 @@ class ToolContext:
     drafts: list[ProposalDraft] = field(default_factory=list)
     seen_values: set[str] = field(default_factory=set)
     extract_cost_usd: float = 0.0
+    doc_values: set[str] = field(default_factory=set)  # 첨부에서 나온 값: 근거 대조에 쓰면 안 됨
 
 
 class _Args(BaseModel):
@@ -62,8 +64,17 @@ class AttachArgs(_Args):
     attachment_id: str
 
 
+def _bno(v: str | None) -> str:
+    return re.sub(r"[\s\-]", "", unicodedata.normalize("NFKC", v or "")).upper()
+
+
 class BookingArgs(_Args):
     booking_no: str
+
+    @field_validator("booking_no")
+    @classmethod
+    def _n(cls, v: str) -> str:
+        return _bno(v)
 
 
 class NoArgs(_Args):
@@ -84,6 +95,8 @@ class ProposeEditArgs(_Args):
     @field_validator("field")
     @classmethod
     def _shape(cls, v: str) -> str:
+        if v == "booking_no":
+            raise ValueError("부킹번호는 수정할 수 없습니다")
         if not _PATH_RE.match(v):
             raise ValueError("항목 경로 형식이 아닙니다 (예: hs_code, containers[0].vgm_kg)")
         return v
@@ -122,30 +135,34 @@ def _case(ctx: ToolContext, case_id: int):
         c = store.get_case(ctx.conn, case_id)
     except (KeyError, LookupError):
         return None
-    return c if _in_scope(ctx, c.shipper) else None
+    b = ctx.bookings.get(c.booking_no)  # 부킹 표(명부 쪽 데이터)가 건의 문서 유래 화주보다 우선
+    return c if _in_scope(ctx, b.shipper if b else c.shipper) else None
 
 
-def _see(ctx: ToolContext, obj: Any) -> None:
+def _see(ctx: ToolContext, obj: Any, out: set[str] | None = None) -> None:
+    out = ctx.seen_values if out is None else out
     if isinstance(obj, dict):
         for v in obj.values():
-            _see(ctx, v)
+            _see(ctx, v, out)
     elif isinstance(obj, (list, tuple)):
         for v in obj:
-            _see(ctx, v)
+            _see(ctx, v, out)
     elif isinstance(obj, bool) or obj is None:
         return
     elif isinstance(obj, str):
-        ctx.seen_values.add(obj)
+        out.add(obj)
     elif isinstance(obj, (int, float)):
-        ctx.seen_values.add(str(obj))
+        if sum(ch.isdigit() for ch in str(obj)) < 3:  # "0","1","2" 같은 값은 아무 근거에나 맞아 버리므로 제외
+            return
+        out.add(str(obj))
         if isinstance(obj, int) or float(obj).is_integer():
-            ctx.seen_values.add(f"{int(obj):,}")
+            out.add(f"{int(obj):,}")
         else:
-            ctx.seen_values.add(f"{obj:,}")
+            out.add(f"{obj:,}")
 
 
-def _ok(ctx: ToolContext, data: dict) -> ToolResult:
-    _see(ctx, data)
+def _ok(ctx: ToolContext, data: dict, doc: bool = False) -> ToolResult:
+    _see(ctx, data, ctx.doc_values if doc else None)
     return ToolResult(True, data)
 
 
@@ -193,7 +210,7 @@ def _extract(ctx: ToolContext, aid: str) -> ToolResult | None:
 def extract_attachment(ctx: ToolContext, a: AttachArgs) -> ToolResult:
     if (e := _extract(ctx, a.attachment_id)):
         return e
-    return _ok(ctx, {"raw": ctx.extractions[a.attachment_id].raw, "hidden_flags": ctx.texts[a.attachment_id][1]})
+    return _ok(ctx, {"raw": ctx.extractions[a.attachment_id].raw, "hidden_flags": ctx.texts[a.attachment_id][1]}, doc=True)
 
 
 def validate_sr(ctx: ToolContext, a: AttachArgs) -> ToolResult:
@@ -202,7 +219,7 @@ def validate_sr(ctx: ToolContext, a: AttachArgs) -> ToolResult:
     raw = ctx.extractions[a.attachment_id].raw
     scoped = {k: b for k, b in ctx.bookings.items() if k == raw.get("booking_no") and _booking(ctx, k)}
     _, issues = check_raw(raw, scoped)
-    return _ok(ctx, {"issues": [{"code": i.code, "field": i.field, "message": i.message} for i in issues]})
+    return _ok(ctx, {"issues": [{"code": i.code, "field": i.field, "message": i.message} for i in issues]}, doc=True)
 
 
 def lookup_booking(ctx: ToolContext, a: BookingArgs) -> ToolResult:
@@ -215,7 +232,7 @@ def find_case(ctx: ToolContext, a: BookingArgs) -> ToolResult:
     if c is None or not _in_scope(ctx, c.shipper):
         return _err(NOT_FOUND)
     v = store.latest_version(ctx.conn, c.id)
-    return _ok(ctx, {"case": asdict(c), "latest_version": {"version_no": v.version_no, "filename": v.filename, "raw": v.raw}})
+    return _ok(ctx, {"case": {k: v for k, v in asdict(c).items() if k != "assignee"}, "latest_version": {"version_no": v.version_no, "filename": v.filename, "raw": v.raw}})
 
 
 def lookup_contact(ctx: ToolContext, a: NoArgs) -> ToolResult:
@@ -233,10 +250,13 @@ def propose_case(ctx: ToolContext, a: ProposeCaseArgs) -> ToolResult:
     ext = ctx.extractions.get(a.attachment_id)
     if ext is None:
         return _err("먼저 extract_attachment로 첨부를 추출하세요")
+    b = ctx.bookings.get(_bno(ext.raw.get("booking_no")))
+    if b is None or not _in_scope(ctx, b.shipper):
+        return _err("이 첨부로는 등록 제안을 만들 수 없습니다")
     if a.link_case_id is not None and _case(ctx, a.link_case_id) is None:
         return _err(NOT_FOUND)
     ctx.drafts.append(ProposalDraft("case", a.link_case_id, _version_of(ctx, a.link_case_id),
-                                    {"attachment_id": a.attachment_id, "raw": ext.raw, "booking_no": ext.raw.get("booking_no")}))
+                                    {"attachment_id": a.attachment_id, "raw": ext.raw, "booking_no": b.booking_no}))
     return ToolResult(True, {"proposed": "case"})
 
 
