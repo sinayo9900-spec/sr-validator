@@ -40,3 +40,59 @@ def file_to_text(path: Path) -> str:
                 pass
         raise UnsupportedFileError(ENCODING_MSG)
     raise UnsupportedFileError(f"지원하지 않는 형식입니다: {ext}")
+
+
+def _pdf_flags_visitor(path: Path) -> set[str]:
+    flags: set[str] = set()
+    st = {"white": False, "tr": 0}
+    stack: list[tuple[bool, int]] = []
+
+    def op_before(op, args, cm, tm):
+        op = op.decode() if isinstance(op, bytes) else op
+        a = [float(x) for x in args if isinstance(x, (int, float))] if op in ("rg", "g", "k") else []
+        if op == "q":
+            stack.append((st["white"], st["tr"]))
+        elif op == "Q" and stack:
+            st["white"], st["tr"] = stack.pop()
+        elif op == "rg" and len(a) == 3:
+            st["white"] = a == [1, 1, 1]
+        elif op == "g" and len(a) == 1:
+            st["white"] = a[0] == 1
+        elif op == "k" and len(a) == 4:
+            st["white"] = a == [0, 0, 0, 0]
+        elif op == "Tr" and args:
+            st["tr"] = int(args[0])
+
+    def on_text(text, cm, tm, font, size):
+        if text.strip():
+            if st["white"]:
+                flags.add("hidden:white_text")
+            if st["tr"] == 3:
+                flags.add("hidden:invisible_text")
+
+    # shortcut: color spaces other than rg/g/k (sc/scn, ICC) are not tracked, add if seen in real attachments
+    for page in PdfReader(path).pages:
+        st["white"], st["tr"] = False, 0
+        stack.clear()
+        page.extract_text(visitor_operand_before=op_before, visitor_text=on_text)
+    return flags
+
+
+def _xlsx_flags(path: Path) -> set[str]:
+    wb = openpyxl.load_workbook(path, data_only=True)
+    flags = {f"hidden:sheet:{ws.title}" for ws in wb if ws.sheet_state != "visible"}
+    if any(d.hidden for ws in wb for d in (*ws.row_dimensions.values(), *ws.column_dimensions.values())):
+        flags.add("hidden:rows")
+    return flags
+
+
+def file_to_text_flags(path: Path) -> tuple[str, list[str]]:
+    """file_to_text + 숨김 위험 신호. 검사 실패는 'hidden:unchecked'로 닫는다(fail closed)."""
+    path = Path(path)
+    text = file_to_text(path)
+    ext = path.suffix.lower()
+    try:
+        flags = _pdf_flags_visitor(path) if ext == ".pdf" else _xlsx_flags(path) if ext == ".xlsx" else set()
+    except Exception:
+        flags = {"hidden:unchecked"}
+    return text, sorted(flags)

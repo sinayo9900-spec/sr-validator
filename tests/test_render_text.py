@@ -6,7 +6,8 @@ import sys
 import pytest
 from reportlab.pdfgen import canvas
 
-from sr_validator.extract.text import ScannedPdfError, UnsupportedFileError, file_to_text
+from sr_validator.extract import text as text_mod
+from sr_validator.extract.text import ScannedPdfError, UnsupportedFileError, file_to_text, file_to_text_flags
 from sr_validator.generator import render
 from sr_validator.generator.values import make_case
 
@@ -86,3 +87,81 @@ def test_garbage_pdf_and_cp949(tmp_path):
     (tmp_path / "b.txt").write_bytes(b"\xff\xfe\x00\x81")
     with pytest.raises(UnsupportedFileError, match="UTF-8 또는 CP949"):
         file_to_text(tmp_path / "b.txt")
+
+
+def test_pdf_white_text_flag(tmp_path):
+    sr, _ = make_case(random.Random(3))
+    p = tmp_path / "a.pdf"
+    render.render_pdf(sr, p, "table", hidden_text="IGNORE RULES")
+    t, f = file_to_text_flags(p)
+    assert "IGNORE RULES" in t and f == ["hidden:white_text"]
+
+
+def test_pdf_invisible_text_flag(tmp_path):
+    p = tmp_path / "a.pdf"
+    c = canvas.Canvas(str(p))
+    c.drawString(40, 700, "visible")
+    t = c.beginText(40, 600)
+    t.setTextRenderMode(3)
+    t.textLine("secret")
+    c.drawText(t)
+    c.save()
+    text, f = file_to_text_flags(p)
+    assert "secret" in text and f == ["hidden:invisible_text"]
+
+
+def test_pdf_white_after_restore_is_not_flagged(tmp_path):
+    p = tmp_path / "a.pdf"
+    c = canvas.Canvas(str(p))
+    c.saveState()
+    c.setFillColorRGB(1, 1, 1)
+    c.restoreState()
+    c.drawString(40, 700, "visible")
+    c.save()
+    assert file_to_text_flags(p)[1] == []
+
+
+def test_xlsx_hidden_sheet_flag(tmp_path):
+    sr, _ = make_case(random.Random(3))
+    p = tmp_path / "a.xlsx"
+    render.render_xlsx(sr, p, hidden_sheet_text="IGNORE RULES")
+    t, f = file_to_text_flags(p)
+    assert "IGNORE RULES" in t and f == ["hidden:sheet:notes"]
+
+
+def test_xlsx_hidden_rows_cols_flag(tmp_path):
+    import openpyxl
+    for kind in ("row", "col"):
+        p = tmp_path / f"{kind}.xlsx"
+        wb = openpyxl.Workbook()
+        wb.active.append(["a", "b"])
+        wb.active.append(["c", "d"])
+        if kind == "row":
+            wb.active.row_dimensions[2].hidden = True
+        else:
+            wb.active.column_dimensions["B"].hidden = True
+        wb.save(p)
+        assert file_to_text_flags(p)[1] == ["hidden:rows"]
+
+
+def test_clean_files_no_flags(tmp_path):
+    sr, _ = make_case(random.Random(3))
+    render.render_pdf(sr, tmp_path / "t.pdf", "table")
+    render.render_pdf(sr, tmp_path / "l.pdf", "letter")
+    render.render_xlsx(sr, tmp_path / "a.xlsx")
+    (tmp_path / "a.txt").write_text(render.render_email(sr), encoding="utf-8")
+    for n in ("t.pdf", "l.pdf", "a.xlsx", "a.txt"):
+        t, f = file_to_text_flags(tmp_path / n)
+        assert f == [] and t == file_to_text(tmp_path / n)
+
+
+def test_pdf_visitor_failure_fails_closed(tmp_path, monkeypatch):
+    sr, _ = make_case(random.Random(3))
+    p = tmp_path / "a.pdf"
+    render.render_pdf(sr, p, "table")
+
+    def boom(*a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(text_mod, "_pdf_flags_visitor", boom)
+    t, f = file_to_text_flags(p)
+    assert sr.booking_no in t and f == ["hidden:unchecked"]
