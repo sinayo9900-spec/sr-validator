@@ -1,10 +1,7 @@
 [project]
 name = "sr-validator"
 version = "0.1.0"
-description = "Add your description here"
-authors = [
-    { name = "sinayo", email = "sinayo9900@gmail.com" }
-]
+description = "선적요청서(S/R) 오류 사전 검증기 (개인 포트폴리오 프로젝트, 합성 데이터)"
 requires-python = ">=3.12"
 dependencies = [
     "openpyxl>=3.1.5",

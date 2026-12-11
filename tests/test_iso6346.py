@@ -15,3 +15,7 @@ def test_bad_format():
 
 def test_check_digit():
     assert check_digit("CSQU305438") == 3
+
+
+def test_fullwidth_digits_rejected():
+    assert not is_valid("CSQU３０５４３８３")

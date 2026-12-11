@@ -1,7 +1,7 @@
 import re
 import string
 
-_FORMAT = re.compile(r"[A-Z]{3}[UJZ]\d{7}")
+_FORMAT = re.compile(r"[A-Z]{3}[UJZ][0-9]{7}")
 # A=10, 11의 배수(11, 22, 33)는 건너뜀
 _VALUES: dict[str, int] = {}
 _v = 10

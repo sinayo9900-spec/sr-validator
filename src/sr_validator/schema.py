@@ -85,7 +85,7 @@ def save_bookings(bookings: list[Booking], path: Path) -> None:
 
 
 def load_bookings(path: Path) -> dict[str, Booking]:
-    with open(path, newline="", encoding="utf-8") as f:
+    with open(path, newline="", encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
     return {r["booking_no"]: Booking(
         r["booking_no"], r["vessel_voyage"], r["shipper"], r["pol"], r["pod"],

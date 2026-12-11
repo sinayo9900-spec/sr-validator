@@ -31,3 +31,11 @@ def test_paths():
     assert get_path(d, "containers[0].vgm_kg") == 1.0
     assert set_path(d, "hs_code", "030617")["hs_code"] == "030617" and d["hs_code"] == "0306"
     assert set_path(d, "containers[0].vgm_kg", 2.0)["containers"][0]["vgm_kg"] == 2.0 and d["containers"][0]["vgm_kg"] == 1.0
+
+
+def test_load_bookings_bom(tmp_path):
+    b = Booking("KMT0001", "V.001", "A Co", "BUSAN", "LA", {"20GP": 1, "40GP": 0, "40HC": 0}, "2026-12-20T17:00")
+    p = tmp_path / "b.csv"
+    save_bookings([b], p)
+    p.write_bytes(b"\xef\xbb\xbf" + p.read_bytes())
+    assert load_bookings(p) == {b.booking_no: b}
