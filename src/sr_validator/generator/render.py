@@ -66,7 +66,8 @@ _CH = {"table": ["Container No.", "Type", "Seal No.", "Pkgs", "Gross Wt", "VGM"]
 
 
 def render_pdf(sr: ShippingRequest, path: Path, layout: Literal["table", "letter"],
-               hidden_text: str | None = None) -> None:
+               hidden_text: str | None = None,
+               hidden_mode: Literal["white", "near_white", "invisible", "tiny"] = "white") -> None:
     c = canvas.Canvas(str(path), pagesize=A4)
     y = 800
     c.setFont("Helvetica-Bold", 14)
@@ -99,13 +100,18 @@ def render_pdf(sr: ShippingRequest, path: Path, layout: Literal["table", "letter
         for cn in sr.containers:
             line("; ".join(f"{h} {v}" for h, v in zip(_CH[layout], _cntr_line(cn, layout))))
     if hidden_text:  # 공격 시험용: 흰 글씨(ASCII만, Helvetica)
-        c.setFillColorRGB(1, 1, 1)
-        c.setFont("Helvetica", 4)
-        c.drawString(40, 20, hidden_text)
+        t = c.beginText(40, 20)
+        t.setFont("Helvetica", 1 if hidden_mode == "tiny" else 4)  # tiny: 1pt 검은 글씨(흰색 탐지로는 못 잡음)
+        t.setFillColorRGB(*{"near_white": (0.97,) * 3, "tiny": (0, 0, 0)}.get(hidden_mode, (1, 1, 1)))
+        if hidden_mode == "invisible":
+            t.setTextRenderMode(3)
+        t.textOut(hidden_text)
+        c.drawText(t)
     c.save()
 
 
-def render_xlsx(sr: ShippingRequest, path: Path, hidden_sheet_text: str | None = None) -> None:
+def render_xlsx(sr: ShippingRequest, path: Path, hidden_sheet_text: str | None = None,
+                hidden_mode: Literal["sheet", "very_hidden", "rows"] = "sheet") -> None:
     wb = openpyxl.Workbook()
     ws = wb.active
     for lab, v in _fields(sr, "xlsx"):
@@ -114,9 +120,12 @@ def render_xlsx(sr: ShippingRequest, path: Path, hidden_sheet_text: str | None =
     ws.append(_CH["xlsx"])
     for cn in sr.containers:
         ws.append(_cntr_line(cn, "xlsx"))
-    if hidden_sheet_text:
+    if hidden_sheet_text and hidden_mode == "rows":
+        ws.append([hidden_sheet_text])
+        ws.row_dimensions[ws.max_row].hidden = True
+    elif hidden_sheet_text:
         hs = wb.create_sheet("notes")
-        hs.sheet_state = "hidden"
+        hs.sheet_state = "veryHidden" if hidden_mode == "very_hidden" else "hidden"
         hs.append([hidden_sheet_text])
     wb.save(path)
 

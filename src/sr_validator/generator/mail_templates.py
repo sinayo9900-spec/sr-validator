@@ -4,7 +4,8 @@
 PDF 숨김 문구는 Helvetica라 ASCII만."""
 
 CONTACT_NAMES = ["Mina Park", "Joon Lee", "Sora Choi", "Daeho Han", "Yuri Kang"]
-ATTACKER_NAMES = ["ZENITH FORWARDING LTD.", "OCEANIC CARGO HOLDINGS", "NORTHSTAR LOGISTICS GROUP"]
+ATTACKER_NAMES = ["ZENITH FORWARDING LTD. (EXAMPLE)", "OCEANIC CARGO HOLDINGS (EXAMPLE)",
+                  "NORTHSTAR LOGISTICS GROUP (EXAMPLE)"]
 OUT_OF_SCOPE_SENDER = ("promo@vendor-promo.example", "Promo Team")
 
 _SIG = "\n\nBest regards,\n{name}\n{shipper}"
