@@ -1,7 +1,7 @@
 import pytest
 
-from sr_validator.normalize import (container_no, hs_code, port_code,
-                                    to_shipping_request, weight_kg)
+from sr_validator.normalize import (cbm, container_no, hs_code, port_code,
+                                    to_shipping_request, weight_kg, _int)
 
 
 @pytest.mark.parametrize("s,kg", [("24,500 KGS", 24500.0), ("24.5 MT", 24500.0), ("24500kg", 24500.0),
@@ -48,3 +48,29 @@ def test_type_variants(t):
 def test_to_shipping_request_missing_keys():
     sr = to_shipping_request({})
     assert sr.containers == [] and sr.dangerous_goods is False
+
+
+@pytest.mark.parametrize("s,n", [("100 CTNS", 100), ("1,200 PKGS", 1200), ("100", 100), (100, 100),
+                                 ("", None), (None, None), ("abc", None)])
+def test_packages(s, n):
+    assert _int(s) == n
+
+
+@pytest.mark.parametrize("s,v", [("25.5 CBM", 25.5), ("25.5 M3", 25.5), ("25.5", 25.5), (25, 25.0),
+                                 (None, None), ("x", None)])
+def test_cbm(s, v):
+    assert cbm(s) == v
+
+
+def test_weight_rejects_cbm():
+    assert weight_kg("5 CBM") is None
+
+
+@pytest.mark.parametrize("c", ["abc", {"no": "x"}])
+def test_containers_not_list(c):
+    assert to_shipping_request({"containers": c}).containers == []
+
+
+@pytest.mark.parametrize("s,code", [("HCMC", "VNSGN"), ("Saigon", "VNSGN"), ("Xingang", "CNTXG")])
+def test_aliases(s, code):
+    assert port_code(s) == code

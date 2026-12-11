@@ -5,7 +5,7 @@ from .schema import Container, ShippingRequest
 
 _LBS = 0.45359237
 _UNITS = {"": 1.0, "KG": 1.0, "KGS": 1.0, "MT": 1000.0, "MTS": 1000.0, "TON": 1000.0, "TONS": 1000.0,
-          "T": 1000.0, "LB": _LBS, "LBS": _LBS, "CBM": 1.0, "M3": 1.0}
+          "T": 1000.0, "LB": _LBS, "LBS": _LBS}
 
 
 def _num(s):
@@ -58,10 +58,19 @@ def _type(s) -> str | None:
 
 
 def _int(s) -> int | None:
-    if isinstance(s, bool):
+    if isinstance(s, bool) or s is None:
         return None
-    f = weight_kg(s) if not isinstance(s, str) else weight_kg(s.replace(" ", "") or None)
-    return int(f) if f is not None else None
+    if isinstance(s, (int, float)):
+        return int(s)
+    m = re.match(r"\s*(\d[\d,]*)(?:\s*[A-Za-z]*)?\s*$", str(s))
+    return int(m[1].replace(",", "")) if m else None
+
+
+def cbm(s) -> float | None:
+    if isinstance(s, (bool, int, float)) or s is None:
+        return _num(s)
+    m = re.fullmatch(r"\s*(\d[\d,]*(?:\.\d+)?|\.\d+)\s*(?:CBM|M3)?\s*", str(s), re.I)
+    return float(m[1].replace(",", "")) if m else None
 
 
 def _text(s) -> str | None:
@@ -75,7 +84,8 @@ def _bool(s) -> bool:
 
 def to_shipping_request(raw: dict) -> ShippingRequest:
     raw = raw if isinstance(raw, dict) else {}
-    conts = [c if isinstance(c, dict) else {} for c in raw.get("containers") or []]
+    cs = raw.get("containers")
+    conts = [c if isinstance(c, dict) else {} for c in cs] if isinstance(cs, list) else []
     return ShippingRequest(
         booking_no=_text(raw.get("booking_no")),
         vessel_voyage=_text(raw.get("vessel_voyage")),
@@ -94,7 +104,7 @@ def to_shipping_request(raw: dict) -> ShippingRequest:
         description=_text(raw.get("description")),
         hs_code=hs_code(raw.get("hs_code")),
         total_gross_weight_kg=weight_kg(raw.get("total_gross_weight_kg")),
-        measurement_cbm=weight_kg(raw.get("measurement_cbm")),
+        measurement_cbm=cbm(raw.get("measurement_cbm")),
         dangerous_goods=_bool(raw.get("dangerous_goods")),
         un_number=_text(raw.get("un_number")),
         freight_term=_text(raw.get("freight_term")),
