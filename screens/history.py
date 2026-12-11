@@ -6,17 +6,17 @@ from zoneinfo import ZoneInfo
 import streamlit as st
 
 from sr_validator import ui_common as ui
-from sr_validator.store import get_case, list_history, list_users
+from sr_validator.store import get_case, list_cases, list_history, list_users
 
 SEOUL = ZoneInfo("Asia/Seoul")
 KINDS = {"edit": "값 수정", "ack": "경고 확인", "complete": "검토 완료", "force_complete": "강행 완료",
          "new_version": "새 버전", "assign": "담당 배정", "contact": "화주 연락", "status": "상태 변경"}
 REASONS = {"ai_misread": "AI가 잘못 읽음", "doc_error": "서류 자체 오류"}
-PERIODS = {"최근 1일": 1, "최근 7일": 7, "최근 30일": 30}
+PERIODS = {"오늘": 1, "최근 7일": 7, "최근 30일": 30}
 
 user, conn = ui.require_login(), ui.get_conn()
 NAMES = {u.username: u.display_name for u in list_users(conn)}
-BOOKING = {r[0]: r[1] for r in conn.execute("SELECT id, booking_no FROM cases")}
+BOOKING = {c.id: c.booking_no for c in list_cases(conn)}
 
 
 def seoul(at: str) -> datetime:
@@ -25,7 +25,7 @@ def seoul(at: str) -> datetime:
 
 case_id = st.session_state.get("case_id")
 only_case = None
-if case_id:
+if case_id and not st.session_state.get(f"h_all_{case_id}"):  # 이력 화면 전용 키: 검토 화면의 case_id는 건드리지 않음
     try:
         only_case = get_case(conn, case_id)
     except KeyError:
@@ -37,12 +37,12 @@ if only_case:
     c1, c2 = st.columns([6, 2])
     c1.info(f"부킹 {ui.md_escape(only_case.booking_no)} 건의 이력만 보고 있습니다.")
     if c2.button("전체 이력 보기"):  # 화면 필터만 바꾼다(쓰기 아님)
-        del st.session_state["case_id"]
+        st.session_state[f"h_all_{case_id}"] = True
         st.rerun()
 
 f = st.columns(4)
 days = PERIODS[f[0].selectbox("기간", list(PERIODS), index=2, key="h_period")]
-who = f[1].selectbox("담당자", ["전체"] + list(NAMES), format_func=lambda u: NAMES.get(u, u), key="h_who")
+who = f[1].selectbox("사람", ["전체"] + list(NAMES), format_func=lambda u: NAMES.get(u, u), key="h_who")
 kind = f[2].selectbox("종류", ["전체"] + list(KINDS), format_func=lambda k: KINDS.get(k, k), key="h_kind")
 bk = f[3].text_input("부킹번호", key="h_booking").strip().lower()
 

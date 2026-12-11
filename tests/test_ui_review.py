@@ -8,7 +8,6 @@ from sr_validator import workflow as wf
 from sr_validator.extract.claude_cli import ExtractionError
 from sr_validator.schema import load_bookings
 from sr_validator.store import connect, find_user, list_cases, list_history
-from conftest import app  # noqa: F401
 from ui_helpers import login
 
 
@@ -37,7 +36,7 @@ def _case_with_hs_error(user="damdang"):
     return case.id
 
 
-def test_review_edit_flow(app):  # noqa: F811
+def test_review_edit_flow(app):
     cid = _case_with_hs_error()
     at = login(app())
     at = _open(at, cid)
@@ -53,7 +52,7 @@ def test_review_edit_flow(app):  # noqa: F811
     assert _tile(at, "오류") == before - 1
 
 
-def test_review_force_complete(app):  # noqa: F811
+def test_review_force_complete(app):
     cid = _case_with_hs_error()
     at = _open(login(app()), cid)
     next(b for b in at.button if b.label == "검토 완료").click()
@@ -69,7 +68,7 @@ def test_review_force_complete(app):  # noqa: F811
     assert [h.kind for h in list_history(conn, cid)][0] == "force_complete"
 
 
-def test_viewer_sees_no_edit_buttons(app):  # noqa: F811
+def test_viewer_sees_no_edit_buttons(app):
     cid = _case_with_hs_error()
     at = _open(login(app(), "viewer"), cid)
     assert not at.exception
@@ -81,7 +80,7 @@ def test_viewer_sees_no_edit_buttons(app):  # noqa: F811
     assert not [s for s in at.selectbox if s.label == "담당"]
 
 
-def test_email_ai_fallback_and_success(app, monkeypatch):  # noqa: F811
+def test_email_ai_fallback_and_success(app, monkeypatch):
     cid = _case_with_hs_error()
     at = _open(login(app()), cid)
     next(b for b in at.button if b.label == "확인 메일 초안").click()
@@ -103,7 +102,7 @@ def test_email_ai_fallback_and_success(app, monkeypatch):  # noqa: F811
     assert at.text_area(key="mail_body").value == "AI 초안입니다"
 
 
-def test_ack_warning(app):  # noqa: F811
+def test_ack_warning(app):
     conn = _db()
     case = list_cases(conn)[0]
     wf.edit_value(conn, case.id, "containers[0].vgm_kg", "99999", "t", "doc_error",
@@ -120,7 +119,7 @@ def test_ack_warning(app):  # noqa: F811
     assert [h.kind for h in list_history(conn, case.id)][0] == "ack"
 
 
-def test_open_page_does_not_reassign(app):  # noqa: F811
+def test_open_page_does_not_reassign(app):
     from sr_validator.store import _set_assignee
     conn = _db()
     cid = list_cases(conn)[0].id
@@ -132,7 +131,7 @@ def test_open_page_does_not_reassign(app):  # noqa: F811
     assert len([h for h in list_history(_db()) if h.kind == "assign"]) == n
 
 
-def test_edit_panel_not_shared_between_cases(app):  # noqa: F811
+def test_edit_panel_not_shared_between_cases(app):
     cid = _case_with_hs_error()
     at = _open(login(app()), cid)
     next(b for b in at.button if b.key == "edit_hs_code").click()

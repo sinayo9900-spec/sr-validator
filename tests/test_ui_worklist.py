@@ -1,6 +1,5 @@
 import pytest
 
-from conftest import app  # noqa: F401
 from ui_helpers import login
 
 

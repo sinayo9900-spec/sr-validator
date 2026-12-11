@@ -1,6 +1,5 @@
 import os
 
-from conftest import app  # noqa: F401
 from ui_helpers import login
 from sr_validator import ui_common as ui
 from sr_validator.store import connect, list_history
@@ -17,21 +16,21 @@ def _open(app_):
     return at.switch_page("screens/history.py").run()
 
 
-def test_history_lists_entries(app):  # noqa: F811
+def test_history_lists_entries(app):
     at = _open(app)
     assert not at.exception
     assert len(_table(at)) == len(list_history(connect(os.environ["SRV_DB"])))
     assert any("추가만 되며" in c.value for c in at.caption)
 
 
-def test_filter_by_kind(app):  # noqa: F811
+def test_filter_by_kind(app):
     at = _open(app)
     at.selectbox(key="h_kind").select("강행 완료").run()
     rows = _table(at)
     assert len(rows) == 1 and "강행 완료" in rows[0] and "color:#d33" in rows[0]
 
 
-def test_filter_by_booking_and_case(app):  # noqa: F811
+def test_filter_by_booking_and_case(app):
     at = _open(app)
     conn = connect(os.environ["SRV_DB"])
     h = next(x for x in list_history(conn) if x.kind == "force_complete")
@@ -45,12 +44,12 @@ def test_filter_by_booking_and_case(app):  # noqa: F811
     assert len(_table(at2)) == len(list_history(conn, h.case_id))
 
 
-def test_summary_counts_ai_misread(app):  # noqa: F811
+def test_summary_counts_ai_misread(app):
     at = _open(app)
     assert any("AI가 잘못 읽음 1건" in m.value for m in at.markdown)
 
 
-def test_download_button_present(app):  # noqa: F811
+def test_download_button_present(app):
     at = _open(app)
     assert at.get("download_button")
 
@@ -64,7 +63,7 @@ def test_csv_has_bom_and_blocks_formula_injection():
     assert '"ok,""q"""' in text
 
 
-def test_values_escaped_and_times_in_seoul(app):  # noqa: F811
+def test_values_escaped_and_times_in_seoul(app):
     from sr_validator.store import HistoryEntry, _append_history
     conn = connect(os.environ["SRV_DB"])
     cid = conn.execute("SELECT id FROM cases").fetchone()[0]
@@ -78,3 +77,17 @@ def test_values_escaped_and_times_in_seoul(app):  # noqa: F811
     from datetime import datetime, timedelta
     utc = datetime.fromisoformat(newest.at.replace("Z", "+00:00"))
     assert (utc + timedelta(hours=9)).strftime("%Y-%m-%d %H:%M") in t
+
+
+def test_show_all_keeps_review_case(app):
+    conn = connect(os.environ["SRV_DB"])
+    cid = next(x for x in list_history(conn) if x.kind == "force_complete").case_id
+    at = login(app(), "damdang")
+    at.session_state["case_id"] = cid
+    at = at.switch_page("screens/history.py").run()
+    assert len(_table(at)) == len(list_history(conn, cid))
+    next(b for b in at.button if b.label == "전체 이력 보기").click().run()
+    assert len(_table(at)) == len(list_history(conn))
+    assert at.session_state["case_id"] == cid
+    at = at.switch_page("screens/review.py").run()
+    assert not at.exception and at.session_state["case_id"] == cid
