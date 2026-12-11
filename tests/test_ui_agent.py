@@ -232,7 +232,7 @@ def test_already_decided_shows_error(app, monkeypatch):
     at = _open(app, "screens/approvals.py")
     next(b for b in at.button if b.key == f"approve_{pid}").click()
     at.run()
-    assert not at.exception and any("이미 처리된 제안" in e.value for e in at.error)
+    assert not at.exception and any("먼저 처리했거나" in e.value for e in at.error)
 
 
 def test_phone_panel_hidden_when_identity_unverified(app):
@@ -243,3 +243,31 @@ def test_phone_panel_hidden_when_identity_unverified(app):
     assert not any(c.key and c.key.startswith("phone_") for c in at.checkbox)
     assert not any(PHONE_COPY in x.value for x in [*at.text, *at.warning, *at.markdown])
     assert any("신원 미확인" in w.value for w in at.warning)
+
+
+def test_agent_summary_and_gate_reason_masked(app):
+    conn = _conn()
+    mid = _mail(conn)
+    cid = store.list_cases(conn)[0].id
+    with conn:
+        store._add_run(conn, {"run_id": "rm", "mail_id": mid, "status": "done", "category": "correction",
+                              "summary": "연락은 010-9999-8888로", "steps": 1})
+        store._add_proposal(conn, {
+            "run_id": "rm", "mail_id": mid, "case_id": cid, "case_version": store.latest_version(conn, cid).version_no,
+            "kind": "edit", "tier": 2, "allowed": True, "needs_phone": False,
+            "payload": {"field": "hs_code", "old_value": "1", "new_value": "2", "evidence": "x"},
+            "gate": {"tier": 2, "reasons": ["근거 없는 값: 010-7777-6666"], "badges": []}}, NOW)
+    for page in ("screens/approvals.py", "screens/inbox.py"):
+        at = _open(app, page)
+        blob = " ".join([*(t.value for t in at.text), *(m.value for m in at.markdown)])
+        assert "010-9999-8888" not in blob and "010-7777-6666" not in blob
+
+
+def test_new_version_card_nested_and_case_insensitive(app):
+    conn = _conn()
+    old = {"Consignee": "OLD CO", "containers": [{"no": "A", "vgm_kg": 1000}], "notify": None}
+    new = {"Consignee": "NEW CO", "containers": [{"no": "A", "vgm_kg": 2000}], "notify": "N CO"}
+    _case_proposal(conn, _mail(conn), new, old)
+    shown = "\n".join(t.value for t in _open(app, "screens/approvals.py").text)
+    assert "⚠ Consignee: OLD CO → NEW CO" in shown
+    assert "containers[0].vgm_kg: 1000 → 2000" in shown and "notify: (없음) → N CO" in shown

@@ -30,10 +30,21 @@ def status(mid, run) -> str:
     if run is None:
         return "미처리"
     if run["status"] == "handoff":
-        return run["summary"] or "사람에게 넘김"  # 제안 없음: 넘긴 이유를 그대로 보인다
+        return mask_pii(run["summary"], allow) if run["summary"] else "사람에게 넘김"  # 제안 없음: 넘긴 이유를 그대로 보인다
     if run["status"] == "error":
-        return f"오류: {run['summary']}"
+        return f"오류: {mask_pii(run['summary'] or '', allow)}"
     return "처리됨"
+
+
+def _why(e) -> str:
+    """예외 종류별 한국어 안내(영어 예외 이름을 보이지 않는다)."""
+    if isinstance(e, ExtractionError):
+        return f"첨부 추출 실패: {e}"
+    if isinstance(e, KeyError):
+        return "필요한 데이터(메일·부킹·첨부)를 찾지 못했습니다"
+    if isinstance(e, OSError):
+        return "파일을 읽거나 Claude를 실행하지 못했습니다"
+    return f"입력 값이 올바르지 않습니다: {e}"
 
 
 def run_agent(ids) -> None:
@@ -51,7 +62,7 @@ def run_agent(ids) -> None:
         except ReplayMissError:
             raise
         except (ExtractionError, OSError, ValueError, KeyError) as e:
-            errors.append(f"메일 #{mid}: 실행하지 못했습니다 ({type(e).__name__}) {e}")
+            errors.append(f"메일 #{mid}: 실행하지 못했습니다 — {_why(e)}")
     st.session_state["run_errors"] = errors  # 다시 그린 뒤에도 보이게
 
 
@@ -61,7 +72,7 @@ for m in mails:
     run, n = runs[m.id], conn.execute("SELECT COUNT(*) FROM proposals WHERE mail_id=?", (m.id,)).fetchone()[0]
     badges = {b for p in store.pending_proposals(conn, m.id) for b in (p.gate or {}).get("badges", [])}
     risk = ", ".join(sorted(badges | set(injection_rules(f"{m.subject or ''}\n{m.body}"))))
-    rows.append({"받은 시각": m.received_at, "보낸 사람": f"{m.display_name or ''} <{m.from_addr}> {ui.BADGES[ui.identity(conn, m).level]}",
+    rows.append({"받은 시각": m.received_at, "보낸 사람": f"{mask_pii(m.display_name or '', allow)} <{m.from_addr}> {ui.BADGES[ui.identity(conn, m).level]}",
                  "제목": mask_pii(m.subject or "", allow), "분류": CATS.get((run or {}).get("category") or "", ""), "위험 신호": risk,
                  "제안 수": n, "상태": status(m.id, run)})
 st.subheader("수신함")
@@ -84,13 +95,13 @@ if mails:
     pick = st.selectbox("메일 선택", mails, format_func=lambda m: f"#{m.id} {mask_pii(m.subject or '', allow)[:40]}")
     ident = ui.identity(conn, pick)
     st.text(f"제목: {mask_pii(pick.subject or '', allow)}")
-    st.text(f"보낸 사람: {pick.display_name} <{pick.from_addr}>  {ui.BADGES[ident.level]}")
+    st.text(f"보낸 사람: {mask_pii(pick.display_name or '', allow)} <{pick.from_addr}>  {ui.BADGES[ident.level]}")
     if ident.level != "verified":
         st.warning(ui.UNVERIFIED_NOTE)
     st.text(mask_pii(pick.body, allow))
     run = runs[pick.id]
     if run:
-        st.text(f"실행 상태: {run['status']} — {run['summary'] or ''}")
+        st.text(f"실행 상태: {run['status']} — {mask_pii(run['summary'] or '', allow)}")
         if st.button("실행 기록 보기", key=f"trace_{run['run_id']}"):
             st.session_state["trace_run"] = run["run_id"]
             st.switch_page("screens/trace.py")

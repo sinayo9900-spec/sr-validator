@@ -91,3 +91,9 @@ def test_eval_report_tolerates_missing_keys_and_bad_file(app, tmp_path, monkeypa
     monkeypatch.setenv("SRV_EVAL_DIR", str(root))
     at = _open(app, "screens/eval_report.py")
     assert not at.exception and "—" in " ".join(m.value for m in at.markdown)
+
+
+def test_trace_masks_phone_numbers(app):
+    _seed_run([("draft_reply", {"purpose": "ack", "body": "call 010-9999-8888 now"}, True, {"proposed": "reply"}, None)])
+    b = " ".join(_rows(_open(app, "screens/trace.py")))
+    assert "010-9999-8888" not in b and "***" in b

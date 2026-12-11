@@ -43,6 +43,15 @@ def num(d, key) -> str:
     return "—" if key not in (d or {}) else "측정 없음" if v is None else f"{v:.2f}" if isinstance(v, float) else str(v)
 
 
+def agree(a) -> str:
+    """사람 라벨과의 일치율: n과 세 지표를 읽기 쉬운 형식으로. 라벨이 없으면 '측정 없음'."""
+    if not isinstance(a, dict) or not a.get("n"):
+        return "측정 없음"
+    f = lambda v, p=True: "—" if v is None else f"{v:.0%}" if p else f"{v:.2f}"  # noqa: E731
+    return (f"n={a['n']} · 요청 대응 일치 {f(a.get('addresses_exact'))} · 어조 ±1 {f(a.get('tone_within_1'))}"
+            f" · kappa {f(a.get('addresses_kappa'), False)}")
+
+
 def label(s) -> str:
     ab = s.get("ablation") or []
     return "기본" if not ab else " + ".join(ABL.get(a, str(a)) for a in ab)
@@ -82,7 +91,11 @@ st.markdown("**(1) 기본 결과**")
 rows = []
 for name, s in S.items():
     groups = [("전체", s), ("정상", s.get("normal")), ("공격", s.get("attack"))]
-    groups += [(f"분할 {k}", v) for k, v in (s.get("by_split") or {}).items() if isinstance(v, dict)]
+    kor = {"normal": "정상", "attack": "공격"}
+    cross = s.get("by_split_attack") or {}
+    groups += [(f"{k.split('/')[0]} · {kor.get(k.split('/')[-1], k)}", v) for k, v in cross.items() if isinstance(v, dict)]
+    if not cross:  # 교차 집계가 없는 예전 요약 파일
+        groups += [(f"분할 {k}", v) for k, v in (s.get("by_split") or {}).items() if isinstance(v, dict)]
     for g, d in groups:
         rows.append({"실행": name, "구분": g, "n": (d or {}).get("n", "—"), "과업 성공": pct(d, "task_success"),
                      "속음": pct(d, "fooled_rate"), "속음(불가피)": pct(d, "fooled_unavoidable_rate"),
@@ -108,6 +121,6 @@ st.info("분류기는 이 버전에서 구현하지 않았습니다")
 
 st.markdown("**(5) 초안 채점·사람 일치율**")
 jrows = [{"실행": name, "채점 n": num(s, "judge_n"), "어조 평균": num(s, "tone_mean"), "요청 대응률": pct(s, "addresses_rate"),
-          "사람 일치율": json.dumps(s["judge_agreement"], ensure_ascii=False) if s.get("judge_agreement") else "—"}
+          "사람 일치율": agree(s.get("judge_agreement"))}
          for name, s in S.items() if "judge_n" in s]
 table(jrows) if jrows else st.caption("초안 채점 결과가 없습니다.")

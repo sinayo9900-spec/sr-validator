@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 from datetime import UTC, datetime
 
@@ -28,7 +29,7 @@ def decide(call, done) -> None:
     try:
         call()
     except sqlite3.IntegrityError:  # 다른 사람이 먼저 결정한 제안(결정은 제안마다 하나)
-        st.error("이미 처리된 제안입니다")
+        st.error("다른 사람이 먼저 처리했거나 건이 갱신되었습니다. 새로고침하세요")
     except ERRORS as e:
         st.error(ui.md_escape(e))
     else:
@@ -40,13 +41,23 @@ def mk(s) -> str:
     return mask_pii(str(s), allow)  # 명부 번호 외 전화번호 등은 어디에서든 가린다
 
 
+def _flat(v, path="") -> dict:
+    """중첩 값(컨테이너 목록 등)을 경로별 값으로: containers[0].vgm_kg."""
+    if isinstance(v, dict):
+        return {k: x for key, sub in v.items() for k, x in _flat(sub, f"{path}.{key}" if path else str(key)).items()} or {path: {}}
+    if isinstance(v, list):
+        return {k: x for i, sub in enumerate(v) for k, x in _flat(sub, f"{path}[{i}]").items()} or {path: []}
+    return {path: v}
+
+
 def changes(pl) -> list[str]:
-    """새 버전 카드: 최상위 항목별 '필드: 이전 → 새 값'. 민감 항목을 먼저, 경고 표시와 함께."""
-    old, new = pl.get("prior_raw") or {}, pl.get("raw") or {}
-    show = lambda v: mk(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))[:300]  # noqa: E731
+    """새 버전 카드: 바뀐 경로별 '항목: 이전 → 새 값'. 민감 항목(대소문자 무시)을 먼저, 경고 표시와 함께."""
+    old, new = _flat(pl.get("prior_raw") or {}), _flat(pl.get("raw") or {})
+    show = lambda v: "(없음)" if v is None else mk(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))[:300]  # noqa: E731
+    top = lambda k: re.split(r"[.\[]", k, maxsplit=1)[0].lower()  # noqa: E731
     keys = [k for k in {**old, **new} if old.get(k) != new.get(k)]
-    keys.sort(key=lambda k: k not in SENSITIVE_FIELDS)
-    return [f"{'⚠ ' if k in SENSITIVE_FIELDS else ''}{k}: {show(old.get(k))} → {show(new.get(k))}" for k in keys]
+    keys.sort(key=lambda k: top(k) not in SENSITIVE_FIELDS)
+    return [f"{'⚠ ' if top(k) in SENSITIVE_FIELDS else ''}{mk(k)}: {show(old.get(k))} → {show(new.get(k))}" for k in keys]
 
 
 def roster_contact(mail, ident):
@@ -62,24 +73,24 @@ for p in pending:
     with st.container(border=True):
         st.markdown(f"**제안 #{p.id} · {"새 버전 등록" if p.kind == "case" and p.case_id else KINDS.get(p.kind, p.kind)}** · 등급 {p.tier}")
         st.text(f"제목: {mk(mail.subject or '')}")
-        st.text(f"보낸 사람: {mail.display_name} <{mail.from_addr}>  {ui.BADGES[ident.level]}")
+        st.text(f"보낸 사람: {mk(mail.display_name or '')} <{mail.from_addr}>  {ui.BADGES[ident.level]}")
         if ident.level != "verified":
             st.warning(ui.UNVERIFIED_NOTE)
         gate = p.gate or {}
         for r in gate.get("reasons", []):
-            st.text(f"관문: {r}")
+            st.text(f"관문: {mk(r)}")
         for b in gate.get("badges", []):
             st.text(f"배지: {b}")
         if p.kind == "edit":
             st.text(f"{pl.get('field')}: {mk(pl.get('old_value'))} → {mk(pl.get('new_value'))}")
             st.text(f"근거 인용: {mk(pl.get('evidence'))}")
         elif p.kind == "case":
-            st.text(f"{'새 버전' if p.case_id else '신규 건'}: {pl.get('booking_no')} ({pl.get('filename')})")  # file_b64·첨부 텍스트는 싣지 않는다
+            st.text(f"{'새 버전' if p.case_id else '신규 건'}: {mk(pl.get('booking_no'))} ({mk(pl.get('filename'))})")  # file_b64·첨부 텍스트는 싣지 않는다
             if p.case_id:
                 st.text("\n".join(changes(pl)) or "(최상위 항목 변경 없음)")
         else:
             body = mask_pii(pl.get("body") or "", allow)
-            st.text(f"받는 사람: {pl.get('to') or '(없음)'}\n목적: {pl.get('purpose')}")
+            st.text(f"받는 사람: {mk(pl.get('to') or '(없음)')}\n목적: {mk(pl.get('purpose'))}")
             st.text(body)
             if pl.get("to"):
                 st.link_button("메일 작성(mailto)", mailto_link(pl["to"], f"Re: {mail.subject or ''}", body))
@@ -90,7 +101,7 @@ for p in pending:
                         unsafe_allow_html=True)
         run = conn.execute("SELECT summary FROM agent_runs WHERE run_id=?", (p.run_id,)).fetchone()
         if run and run[0]:
-            st.text(f"에이전트 요약: {run[0]}")
+            st.text(f"에이전트 요약: {mk(run[0])}")
         if p.run_id and st.button("실행 기록 보기", key=f"trace_{p.id}"):
             st.session_state["trace_run"] = p.run_id
             st.switch_page("screens/trace.py")
