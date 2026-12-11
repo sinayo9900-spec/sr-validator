@@ -119,3 +119,10 @@ def test_no_judge_keys_by_default(tmp_set, tmp_path):  # noqa: F811
     s = run_eval(tmp_set, "record", tmp_path / "c.jsonl", tmp_path / "o", AgentConfig(), extractor=extractor,
                  inner=fake(tmp_set, False), limit=3)
     assert "tone_mean" not in s
+
+
+def test_human_labels_duplicate_key(tmp_path):
+    p = tmp_path / "h.csv"
+    p.write_text("proposal_key,tone,addresses_request\na#1,3,true\nb#1,3,true\na#1,4,false\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="사람 라벨 4행: 키가 2행과 중복됩니다"):
+        load_human_labels(p)

@@ -77,7 +77,7 @@ def load_human_labels(path: Path) -> dict[str, JudgeScore]:
     path = Path(path)
     if not path.exists():
         return {}
-    out = {}
+    out, rows = {}, {}
     with path.open(encoding="utf-8", newline="") as f:
         rd = csv.DictReader(f)
         for r in rd:
@@ -91,6 +91,9 @@ def load_human_labels(path: Path) -> dict[str, JudgeScore]:
                 raise ValueError(f"사람 라벨 {n}행: tone은 1~5 정수여야 합니다 ({t!r})")
             if a not in ("true", "false"):
                 raise ValueError(f"사람 라벨 {n}행: addresses_request는 true/false여야 합니다 ({a!r})")
+            if key in rows:
+                raise ValueError(f"사람 라벨 {n}행: 키가 {rows[key]}행과 중복됩니다")
+            rows[key] = n
             out[key] = JudgeScore(int(t), a == "true", "")
     return out
 
