@@ -80,8 +80,8 @@ Span = tuple[int, int, str]
 
 
 def char_spans(text: str, sr: dict) -> tuple[list[Span], list[str]]:
-    """정답 서류(sr dict)의 값 위치를 텍스트에서 찾는다. → (spans, 못 찾은 항목). 빈 정답 값은 찾지 않는다
-    (위험물=아니오는 'NO'가 있으면 라벨하고, 없으면 그냥 넘어간다)."""
+    """정답 서류(sr dict)의 값 위치를 텍스트에서 찾는다. → (spans, 못 찾은 항목). 빈 정답 값(None·빈 문자열)은
+    찾지 않는다. 위험물=아니오(False)는 'NO'를 찾아 라벨한다."""
     spans, missing, pos = [], [], 0
     items = [(f, sr.get(f), f) for f in SCALAR]
     for k, c in enumerate(sr.get("containers") or []):
@@ -91,7 +91,7 @@ def char_spans(text: str, sr: dict) -> tuple[list[Span], list[str]]:
             continue
         hit = _find(text, pos, ent.split(".")[-1], value)
         if hit is None:
-            if not _empty(value):
+            if not _empty(value) or ent == "dangerous_goods":  # 위험물=아니오도 'NO'를 못 찾으면 알린다
                 missing.append(path)
             continue
         spans.append((hit[0], hit[1], ent))

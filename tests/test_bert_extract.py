@@ -61,7 +61,7 @@ def test_weight_span_keeps_unit():
 
 def test_missing_value_is_reported():
     spans, missing = bert.char_spans("Shipper ACME", ShippingRequest(shipper="ACME", consignee="ZETA").to_dict())
-    assert [f for _, _, f in spans] == ["shipper"] and missing == ["consignee"]
+    assert [f for _, _, f in spans] == ["shipper"] and missing == ["consignee", "dangerous_goods"]  # 위험물=아니오도
 
 
 def test_containers_grouped_in_order():
