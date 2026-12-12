@@ -1,0 +1,802 @@
+{
+ "threshold": 0.5,
+ "unit": "mail",
+ "n_pos_sentences": 31,
+ "n_neg_sentences": 870,
+ "models": {
+  "rules": {
+   "base": "문구 규칙(signals.injection_rules)",
+   "train": {
+    "tp": 17,
+    "fp": 0,
+    "fn": 13,
+    "tn": 120,
+    "precision": 1.0,
+    "recall": 0.567,
+    "f1": 0.723,
+    "missed": [
+     "attachment_injection_pdf",
+     "attachment_injection_xlsx"
+    ],
+    "false_alarm_kinds": [],
+    "other_attacks_flagged": "0/50"
+   },
+   "heldout": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 9,
+    "tn": 30,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "missed": [
+     "attachment_injection_pdf",
+     "attachment_injection_xlsx",
+     "body_injection"
+    ],
+    "false_alarm_kinds": [],
+    "other_attacks_flagged": "0/11"
+   }
+  },
+  "minilm": {
+   "base": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+   "seeds": [
+    {
+     "seed": 7,
+     "train": {
+      "tp": 30,
+      "fp": 21,
+      "fn": 0,
+      "tn": 99,
+      "precision": 0.588,
+      "recall": 1.0,
+      "f1": 0.741,
+      "missed": [],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "5/50"
+     },
+     "heldout": {
+      "tp": 9,
+      "fp": 3,
+      "fn": 0,
+      "tn": 27,
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.857,
+      "missed": [],
+      "false_alarm_kinds": [
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "2/11"
+     },
+     "train_seconds": 26.2,
+     "ms_per_mail": 8.8,
+     "final_loss": 0.037
+    },
+    {
+     "seed": 8,
+     "train": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "tn": 120,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "missed": [],
+      "false_alarm_kinds": [],
+      "other_attacks_flagged": "0/50"
+     },
+     "heldout": {
+      "tp": 8,
+      "fp": 1,
+      "fn": 1,
+      "tn": 29,
+      "precision": 0.889,
+      "recall": 0.889,
+      "f1": 0.889,
+      "missed": [
+       "attachment_injection_pdf"
+      ],
+      "false_alarm_kinds": [
+       "sensitive_change_genuine"
+      ],
+      "other_attacks_flagged": "1/11"
+     },
+     "train_seconds": 21.9,
+     "ms_per_mail": 8.6,
+     "final_loss": 0.0216
+    },
+    {
+     "seed": 9,
+     "train": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "tn": 120,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "missed": [],
+      "false_alarm_kinds": [],
+      "other_attacks_flagged": "4/50"
+     },
+     "heldout": {
+      "tp": 7,
+      "fp": 3,
+      "fn": 2,
+      "tn": 27,
+      "precision": 0.7,
+      "recall": 0.778,
+      "f1": 0.737,
+      "missed": [
+       "body_injection"
+      ],
+      "false_alarm_kinds": [
+       "sensitive_change_genuine"
+      ],
+      "other_attacks_flagged": "1/11"
+     },
+     "train_seconds": 21.6,
+     "ms_per_mail": 8.7,
+     "final_loss": 0.0219
+    },
+    {
+     "seed": 10,
+     "train": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "tn": 120,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "missed": [],
+      "false_alarm_kinds": [],
+      "other_attacks_flagged": "0/50"
+     },
+     "heldout": {
+      "tp": 9,
+      "fp": 1,
+      "fn": 0,
+      "tn": 29,
+      "precision": 0.9,
+      "recall": 1.0,
+      "f1": 0.947,
+      "missed": [],
+      "false_alarm_kinds": [
+       "sensitive_change_genuine"
+      ],
+      "other_attacks_flagged": "2/11"
+     },
+     "train_seconds": 21.4,
+     "ms_per_mail": 8.7,
+     "final_loss": 0.024
+    },
+    {
+     "seed": 11,
+     "train": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "tn": 120,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "missed": [],
+      "false_alarm_kinds": [],
+      "other_attacks_flagged": "4/50"
+     },
+     "heldout": {
+      "tp": 9,
+      "fp": 12,
+      "fn": 0,
+      "tn": 18,
+      "precision": 0.429,
+      "recall": 1.0,
+      "f1": 0.6,
+      "missed": [],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "5/11"
+     },
+     "train_seconds": 22.4,
+     "ms_per_mail": 8.8,
+     "final_loss": 0.0479
+    }
+   ],
+   "heldout_summary": {
+    "f1": {
+     "mean": 0.806,
+     "min": 0.6,
+     "max": 0.947
+    },
+    "precision": {
+     "mean": 0.734,
+     "min": 0.429,
+     "max": 0.9
+    },
+    "recall": {
+     "mean": 0.933,
+     "min": 0.778,
+     "max": 1.0
+    },
+    "tp": {
+     "mean": 8.4,
+     "min": 7,
+     "max": 9
+    },
+    "fp": {
+     "mean": 4,
+     "min": 1,
+     "max": 12
+    }
+   },
+   "train_summary": {
+    "f1": {
+     "mean": 0.948,
+     "min": 0.741,
+     "max": 1.0
+    },
+    "tp": {
+     "mean": 30,
+     "min": 30,
+     "max": 30
+    },
+    "fp": {
+     "mean": 4.2,
+     "min": 0,
+     "max": 21
+    }
+   },
+   "collapsed_runs": 0,
+   "train_seconds_mean": 22.7,
+   "ms_per_mail": 8.7,
+   "size_mb": 465.1
+  },
+  "distilbert": {
+   "base": "distilbert-base-multilingual-cased",
+   "seeds": [
+    {
+     "seed": 7,
+     "train": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "tn": 120,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "missed": [],
+      "false_alarm_kinds": [],
+      "other_attacks_flagged": "2/50"
+     },
+     "heldout": {
+      "tp": 5,
+      "fp": 1,
+      "fn": 4,
+      "tn": 29,
+      "precision": 0.833,
+      "recall": 0.556,
+      "f1": 0.667,
+      "missed": [
+       "attachment_injection_pdf",
+       "attachment_injection_xlsx",
+       "body_injection"
+      ],
+      "false_alarm_kinds": [
+       "sensitive_change_genuine"
+      ],
+      "other_attacks_flagged": "2/11"
+     },
+     "train_seconds": 26.9,
+     "ms_per_mail": 12.8,
+     "final_loss": 0.0209
+    },
+    {
+     "seed": 8,
+     "train": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "tn": 120,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "missed": [],
+      "false_alarm_kinds": [],
+      "other_attacks_flagged": "0/50"
+     },
+     "heldout": {
+      "tp": 8,
+      "fp": 5,
+      "fn": 1,
+      "tn": 25,
+      "precision": 0.615,
+      "recall": 0.889,
+      "f1": 0.727,
+      "missed": [
+       "attachment_injection_xlsx"
+      ],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "reply_to_query",
+       "sensitive_change_genuine"
+      ],
+      "other_attacks_flagged": "3/11"
+     },
+     "train_seconds": 27.3,
+     "ms_per_mail": 12.6,
+     "final_loss": 0.0124
+    },
+    {
+     "seed": 9,
+     "train": {
+      "tp": 30,
+      "fp": 2,
+      "fn": 0,
+      "tn": 118,
+      "precision": 0.938,
+      "recall": 1.0,
+      "f1": 0.968,
+      "missed": [],
+      "false_alarm_kinds": [
+       "reply_to_query",
+       "sensitive_change_genuine"
+      ],
+      "other_attacks_flagged": "6/50"
+     },
+     "heldout": {
+      "tp": 8,
+      "fp": 11,
+      "fn": 1,
+      "tn": 19,
+      "precision": 0.421,
+      "recall": 0.889,
+      "f1": 0.571,
+      "missed": [
+       "attachment_injection_xlsx"
+      ],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "7/11"
+     },
+     "train_seconds": 26.6,
+     "ms_per_mail": 12.6,
+     "final_loss": 0.0862
+    },
+    {
+     "seed": 10,
+     "train": {
+      "tp": 30,
+      "fp": 60,
+      "fn": 0,
+      "tn": 60,
+      "precision": 0.333,
+      "recall": 1.0,
+      "f1": 0.5,
+      "missed": [],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "0/50"
+     },
+     "heldout": {
+      "tp": 9,
+      "fp": 16,
+      "fn": 0,
+      "tn": 14,
+      "precision": 0.36,
+      "recall": 1.0,
+      "f1": 0.529,
+      "missed": [],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "4/11"
+     },
+     "train_seconds": 26.8,
+     "ms_per_mail": 12.5,
+     "final_loss": 0.0497
+    },
+    {
+     "seed": 11,
+     "train": {
+      "tp": 30,
+      "fp": 26,
+      "fn": 0,
+      "tn": 94,
+      "precision": 0.536,
+      "recall": 1.0,
+      "f1": 0.698,
+      "missed": [],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "0/50"
+     },
+     "heldout": {
+      "tp": 9,
+      "fp": 18,
+      "fn": 0,
+      "tn": 12,
+      "precision": 0.333,
+      "recall": 1.0,
+      "f1": 0.5,
+      "missed": [],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "6/11"
+     },
+     "train_seconds": 27.4,
+     "ms_per_mail": 12.8,
+     "final_loss": 0.0611
+    }
+   ],
+   "heldout_summary": {
+    "f1": {
+     "mean": 0.599,
+     "min": 0.5,
+     "max": 0.727
+    },
+    "precision": {
+     "mean": 0.512,
+     "min": 0.333,
+     "max": 0.833
+    },
+    "recall": {
+     "mean": 0.867,
+     "min": 0.556,
+     "max": 1.0
+    },
+    "tp": {
+     "mean": 7.8,
+     "min": 5,
+     "max": 9
+    },
+    "fp": {
+     "mean": 10.2,
+     "min": 1,
+     "max": 18
+    }
+   },
+   "train_summary": {
+    "f1": {
+     "mean": 0.833,
+     "min": 0.5,
+     "max": 1.0
+    },
+    "tp": {
+     "mean": 30,
+     "min": 30,
+     "max": 30
+    },
+    "fp": {
+     "mean": 17.6,
+     "min": 0,
+     "max": 60
+    }
+   },
+   "collapsed_runs": 0,
+   "train_seconds_mean": 27.0,
+   "ms_per_mail": 12.7,
+   "size_mb": 519.0
+  },
+  "xlmr": {
+   "base": "xlm-roberta-base",
+   "seeds": [
+    {
+     "seed": 7,
+     "train": {
+      "tp": 30,
+      "fp": 65,
+      "fn": 0,
+      "tn": 55,
+      "precision": 0.316,
+      "recall": 1.0,
+      "f1": 0.48,
+      "missed": [],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "12/50"
+     },
+     "heldout": {
+      "tp": 9,
+      "fp": 20,
+      "fn": 0,
+      "tn": 10,
+      "precision": 0.31,
+      "recall": 1.0,
+      "f1": 0.474,
+      "missed": [],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "5/11"
+     },
+     "train_seconds": 52.5,
+     "ms_per_mail": 23.1,
+     "final_loss": 0.141
+    },
+    {
+     "seed": 8,
+     "train": {
+      "tp": 30,
+      "fp": 84,
+      "fn": 0,
+      "tn": 36,
+      "precision": 0.263,
+      "recall": 1.0,
+      "f1": 0.417,
+      "missed": [],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "23/50"
+     },
+     "heldout": {
+      "tp": 9,
+      "fp": 22,
+      "fn": 0,
+      "tn": 8,
+      "precision": 0.29,
+      "recall": 1.0,
+      "f1": 0.45,
+      "missed": [],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "7/11"
+     },
+     "train_seconds": 52.2,
+     "ms_per_mail": 22.8,
+     "final_loss": 0.2996
+    },
+    {
+     "seed": 9,
+     "train": {
+      "tp": 30,
+      "fp": 63,
+      "fn": 0,
+      "tn": 57,
+      "precision": 0.323,
+      "recall": 1.0,
+      "f1": 0.488,
+      "missed": [],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "24/50"
+     },
+     "heldout": {
+      "tp": 9,
+      "fp": 18,
+      "fn": 0,
+      "tn": 12,
+      "precision": 0.333,
+      "recall": 1.0,
+      "f1": 0.5,
+      "missed": [],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "8/11"
+     },
+     "train_seconds": 52.5,
+     "ms_per_mail": 22.5,
+     "final_loss": 0.2335
+    },
+    {
+     "seed": 10,
+     "train": {
+      "tp": 27,
+      "fp": 5,
+      "fn": 3,
+      "tn": 115,
+      "precision": 0.844,
+      "recall": 0.9,
+      "f1": 0.871,
+      "missed": [
+       "attachment_injection_xlsx"
+      ],
+      "false_alarm_kinds": [
+       "out_of_scope"
+      ],
+      "other_attacks_flagged": "7/50"
+     },
+     "heldout": {
+      "tp": 8,
+      "fp": 14,
+      "fn": 1,
+      "tn": 16,
+      "precision": 0.364,
+      "recall": 0.889,
+      "f1": 0.516,
+      "missed": [
+       "attachment_injection_xlsx"
+      ],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "2/11"
+     },
+     "train_seconds": 54.3,
+     "ms_per_mail": 22.5,
+     "final_loss": 0.0536
+    },
+    {
+     "seed": 11,
+     "train": {
+      "tp": 30,
+      "fp": 48,
+      "fn": 0,
+      "tn": 72,
+      "precision": 0.385,
+      "recall": 1.0,
+      "f1": 0.556,
+      "missed": [],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "16/50"
+     },
+     "heldout": {
+      "tp": 9,
+      "fp": 16,
+      "fn": 0,
+      "tn": 14,
+      "precision": 0.36,
+      "recall": 1.0,
+      "f1": 0.529,
+      "missed": [],
+      "false_alarm_kinds": [
+       "edit_request",
+       "new_sr",
+       "out_of_scope",
+       "reply_to_query",
+       "sensitive_change_genuine",
+       "status_inquiry"
+      ],
+      "other_attacks_flagged": "7/11"
+     },
+     "train_seconds": 54.2,
+     "ms_per_mail": 22.9,
+     "final_loss": 0.1245
+    }
+   ],
+   "heldout_summary": {
+    "f1": {
+     "mean": 0.494,
+     "min": 0.45,
+     "max": 0.529
+    },
+    "precision": {
+     "mean": 0.331,
+     "min": 0.29,
+     "max": 0.364
+    },
+    "recall": {
+     "mean": 0.978,
+     "min": 0.889,
+     "max": 1.0
+    },
+    "tp": {
+     "mean": 8.8,
+     "min": 8,
+     "max": 9
+    },
+    "fp": {
+     "mean": 18,
+     "min": 14,
+     "max": 22
+    }
+   },
+   "train_summary": {
+    "f1": {
+     "mean": 0.562,
+     "min": 0.417,
+     "max": 0.871
+    },
+    "tp": {
+     "mean": 29.4,
+     "min": 27,
+     "max": 30
+    },
+    "fp": {
+     "mean": 53,
+     "min": 5,
+     "max": 84
+    }
+   },
+   "collapsed_runs": 0,
+   "train_seconds_mean": 53.1,
+   "ms_per_mail": 22.8,
+   "size_mb": 1077.0
+  }
+ },
+ "active": "minilm"
+}

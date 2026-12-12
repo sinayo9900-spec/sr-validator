@@ -8,8 +8,11 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from sr_validator import auth
+from sr_validator import ui_common
 from sr_validator.generator.values import make_case
 from sr_validator.schema import Booking, Container, ShippingRequest, save_bookings
+
+ui_common.INJECTION_CLF_DIR = None  # 테스트는 학습된 분류기를 불러오지 않는다
 
 
 @pytest.fixture

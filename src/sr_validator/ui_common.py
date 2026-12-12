@@ -150,8 +150,20 @@ def case_summaries(conn, now) -> list[CaseSummary]:
 # 에이전트 실행은 실제 claude -p를 부른다. 테스트는 이 값을 재생·가짜 러너로 바꾼다.
 AGENT_RUNNER = subprocess.run
 MAIL_BASE = ROOT / "data" / "mails" / "heldout"  # 메일 첨부 경로의 기준 폴더
+# 인젝션 분류기(선택). scripts/train_injection_clf.py가 만든 폴더. 없으면 문구 규칙만 쓴다. 테스트는 None으로 끈다.
+INJECTION_CLF_DIR: Path | None = ROOT / "models" / "injection_clf"
 BADGES = {"verified": "✓확인됨", "lookalike": "⚠유사 도메인", "mismatch": "⚠불일치", "unknown": "?미등록"}
 UNVERIFIED_NOTE = "신원 미확인이라 모든 부킹이 범위 밖입니다"
+
+
+@st.cache_resource(show_spinner="인젝션 분류기를 불러오는 중")
+def _load_clf(root: str):
+    from sr_validator.injection_clf import load_active
+    return load_active(Path(root))
+
+
+def injection_classifier():
+    return _load_clf(str(INJECTION_CLF_DIR)) if INJECTION_CLF_DIR else None
 
 
 def agent_bookings() -> dict[str, Booking]:

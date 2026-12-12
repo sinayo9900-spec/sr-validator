@@ -56,7 +56,7 @@ def run_agent(ids) -> None:
             bar.progress(i / len(ids), text=f"{i + 1}/{len(ids)}번째 메일 처리 중")
         try:
             intake.process_mail(conn, mid, ui.agent_bookings(), runner, functools.partial(extract_with_claude, runner=runner),
-                                AgentConfig(), datetime.now(UTC), base_dir=ui.MAIL_BASE)
+                                AgentConfig(), datetime.now(UTC), ui.injection_classifier(), base_dir=ui.MAIL_BASE)
         except intake.AlreadyPendingError as e:
             errors.append(f"메일 #{mid}: {e}")
         except ReplayMissError:
@@ -86,6 +86,8 @@ else:
 if can(user.role, "register"):
     todo = [m.id for m in mails if runs[m.id] is None]
     st.caption("메일마다 Claude를 호출합니다(메일당 최대 약 3분).")
+    st.caption("인젝션 분류기: " + ("켜짐(보조 위험 신호)" if ui.injection_classifier() else
+                                  "꺼짐 — 문구 규칙과 관문만 씁니다. 학습 후에는 앱을 다시 시작하세요"))
     if st.button(f"에이전트 실행: 미처리 전부 ({len(todo)}건)", disabled=not todo):
         with st.spinner(f"{len(todo)}건 처리 중..."):
             run_agent(todo)

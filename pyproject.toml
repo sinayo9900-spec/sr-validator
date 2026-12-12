@@ -21,3 +21,6 @@ build-backend = "uv_build"
 dev = [
     "pytest>=9.2.0",
 ]
+
+[project.optional-dependencies]
+ml = ["torch>=2.5", "transformers>=4.46"]

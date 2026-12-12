@@ -8,7 +8,7 @@
 - 브랜치 `feat/implementation`. **main은 18044b7 그대로**(에이전트 기능 미반영). 원장(.superpowers/sdd/…)은 이 PC에 없음 → 이 파일과 `git log`가 기준.
 - 전체 테스트 779 passed. GitHub Actions는 12/11 푸시분까지 성공 확인.
 - 리뷰 세션(claude-e5)이 없어져 12/12에는 읽기 전용 리뷰 에이전트로 대체: Task 12·16·17 재리뷰 → 지적 반영(cf3b414), 브랜치 전체 최종 리뷰 → 지적 반영(이 파일과 같은 커밋 묶음).
-- Task 14(분류기)는 사용자 결정으로 건너뜀, Task 18(실제 Claude 실행)은 안 함.
+- Task 14(분류기) 완료: MiniLM·DistilBERT·XLM-R 시드 5개 비교, MiniLM 채택(heldout F1 평균 0.81, 0.60~0.95). Task 18(실제 Claude 실행)은 안 함.
 
 ## 다음에 할 일
 
