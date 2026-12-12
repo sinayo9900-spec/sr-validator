@@ -1,0 +1,11 @@
+{
+ "labeled": 100,
+ "filled_accuracy": 0.999,
+ "field_accuracy": 0.9991,
+ "doc_exact": 0.97,
+ "wrong_by_field": {
+  "pod": 3
+ },
+ "cost_usd_total": 4.2413,
+ "seconds_per_doc": 8.52
+}

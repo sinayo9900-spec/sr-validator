@@ -38,6 +38,8 @@ LABELS = ["O"] + [f"{p}-{e}" for e in ENTITIES for p in "BI"]
 LABEL2ID = {x: i for i, x in enumerate(LABELS)}
 
 UNSEEN_FORMATS = {"pdf-letter"}  # 처음 보는 양식(test_unseen 전용). 학습 금지
+EVAL_DIRS = {"test_seen", "test_unseen", "demo"}  # 경로 어디에 있어도 학습 금지
+DISTILL_SOURCES = {"claude", "distill_truth"}  # 처음 보는 양식이어도 학습할 수 있는 증류 세트 행
 N_VAL = 200  # 검증 세트 = train의 마지막 200건(규약)
 
 _NUM = r"(?<![A-Za-z\d.,])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
@@ -186,14 +188,24 @@ def encode(tok, text: str, spans: list[Span], max_len: int, overlap: int):
     return offsets, wins
 
 
+def row_dir(set_dir: Path, r: dict) -> Path:
+    """서류가 있는 폴더. 증류처럼 여러 세트를 섞을 때는 행의 "dir"이 우선한다."""
+    return Path(r.get("dir") or set_dir)
+
+
 def check_trainable(set_dir: Path, rows: list[dict]) -> None:
-    """학습·검증에 쓸 수 없는 데이터면 ValueError. 처음 보는 양식·평가 세트·데모가 새지 않게 막는다."""
-    name = Path(set_dir).name
-    if name.startswith("test") or name == "demo":
-        raise ValueError(f"{name}은 평가·데모 세트라 학습에 쓸 수 없습니다")
-    bad = sorted({r.get("format") for r in rows} & UNSEEN_FORMATS)
+    """학습·검증에 쓸 수 없는 데이터면 ValueError. 처음 보는 양식·평가 세트·데모가 새지 않게 막는다.
+    예외: 증류(설계 5.12) 세트의 행("label_source"가 "claude" 또는 비교 실험용 "distill_truth")은 처음 보는
+    양식이어도 된다. 서류가 평가 세트(test_unseen)와 다른 시드로 만든 별도 세트라 평가 서류가 새지 않는다."""
+    for d in {row_dir(set_dir, r) for r in rows} | {Path(set_dir)}:
+        parts = Path(d).resolve().parts  # 하위 폴더·링크로 우회하지 못하게 상위 폴더도 본다
+        bad_part = next((x for x in parts if x in EVAL_DIRS), None) or (
+            parts[-1] if parts[-1].startswith("test") else None)
+        if bad_part:
+            raise ValueError(f"{bad_part}은 평가·데모 세트라 학습에 쓸 수 없습니다")
+    bad = sorted({r.get("format") for r in rows if r.get("label_source") not in DISTILL_SOURCES} & UNSEEN_FORMATS)
     if bad:
-        raise ValueError(f"처음 보는 양식({', '.join(bad)})은 학습에 쓸 수 없습니다")
+        raise ValueError(f"처음 보는 양식({', '.join(bad)})은 학습에 쓸 수 없습니다(증류 세트 행만 예외)")
 
 
 def split_train_val(rows: list[dict], n_val: int = N_VAL) -> tuple[list[dict], list[dict]]:
@@ -213,7 +225,7 @@ def build_examples(tok, set_dir: Path, rows: list[dict] | None = None, max_len: 
     check_trainable(set_dir, rows)
     out, missing = [], []
     for r in rows:
-        text = file_to_text(set_dir / r["file"])
+        text = file_to_text(row_dir(set_dir, r) / r["file"])
         spans, miss = char_spans(text, r["sr"])
         missing += [f"{r['id']}:{m}" for m in miss]
         out += encode(tok, text, spans, max_len, overlap)[1]
@@ -272,29 +284,45 @@ def _val_filled_accuracy(predict: _Predictor, set_dir: Path, rows: list[dict]) -
     from sr_validator.extract.scoring import compare
     filled = ok = 0
     for r in rows:
-        c = compare(predict(file_to_text(Path(set_dir) / r["file"]))[0], r["sr"])
+        c = compare(predict(file_to_text(row_dir(set_dir, r) / r["file"]))[0], r["sr"])
         filled += len(c["filled"])
         ok += len(set(c["filled"]) - set(c["wrong"]))
     return round(ok / filled, 4) if filled else 0.0
 
 
 def train(set_dir: Path, train_rows: list[dict], val_rows: list[dict], base: str, out: Path, epochs: int = 4,
-          lr: float = 5e-5, batch_size: int = 8, seed: int = 1, device: str | None = None) -> dict:
-    """train_rows로 학습하고, 에포크마다 val_rows의 채운 항목 정확도를 재서 가장 좋은 에포크를 out에 저장한다.
+          lr: float = 5e-5, batch_size: int = 8, seed: int = 1, device: str | None = None,
+          init: Path | None = None) -> dict:
+    """train_rows로 학습하고(init이 있으면 그 학습된 모델에서 이어서), 에포크마다 val_rows의 채운 항목 정확도를 재서 가장 좋은 에포크를 out에 저장한다.
     train_seconds는 순수 학습(순전파·역전파) 시간, 검증 시간은 빼고 따로 잰다."""
     import torch
-    from transformers import AutoModelForTokenClassification, AutoTokenizer, get_linear_schedule_with_warmup
+    from transformers import (
+        AutoModelForTokenClassification,
+        AutoTokenizer,
+        get_linear_schedule_with_warmup,
+    )
     set_dir, out = Path(set_dir), Path(out)
     check_trainable(set_dir, train_rows + val_rows)
-    if {r["id"] for r in train_rows} & {r["id"] for r in val_rows}:
+    def _key(r):  # 세트마다 번호가 0001부터라 폴더까지 함께 본다
+        return row_dir(set_dir, r).resolve(), r["id"]
+
+    if {_key(r) for r in train_rows} & {_key(r) for r in val_rows}:
         raise ValueError("학습과 검증 서류가 겹칩니다")
     random.seed(seed)
     torch.manual_seed(seed)
     dev = _device(device)
-    tok = AutoTokenizer.from_pretrained(base)
-    model = AutoModelForTokenClassification.from_pretrained(
-        base, num_labels=len(LABELS), id2label=dict(enumerate(LABELS)), label2id=LABEL2ID,
-        ignore_mismatched_sizes=True).to(dev)
+    if init is not None:
+        if not (Path(init) / "config.json").exists():
+            raise FileNotFoundError(f"이어서 학습할 모델이 없습니다: {init}")
+        tok = AutoTokenizer.from_pretrained(init)
+        model = AutoModelForTokenClassification.from_pretrained(init).to(dev)
+        if model.config.id2label != dict(enumerate(LABELS)):
+            raise ValueError("이어서 학습할 모델의 라벨 목록이 지금 코드와 다릅니다")
+    else:
+        tok = AutoTokenizer.from_pretrained(base)
+        model = AutoModelForTokenClassification.from_pretrained(
+            base, num_labels=len(LABELS), id2label=dict(enumerate(LABELS)), label2id=LABEL2ID,
+            ignore_mismatched_sizes=True).to(dev)
     max_len = _max_len(model)
     examples, missing = build_examples(tok, set_dir, train_rows, max_len, max_len // 4)
     steps = epochs * -(-len(examples) // batch_size)
@@ -330,7 +358,7 @@ def train(set_dir: Path, train_rows: list[dict], val_rows: list[dict], base: str
             out.mkdir(parents=True, exist_ok=True)
             model.save_pretrained(out)
             tok.save_pretrained(out)
-    meta = {"base": base, "epochs": epochs, "lr": lr, "batch_size": batch_size, "seed": seed, "device": dev,
+    meta = {"base": base, "init": str(init) if init else None, "epochs": epochs, "lr": lr, "batch_size": batch_size, "seed": seed, "device": dev,
             "max_len": max_len, "n_train": len(train_rows), "n_val": len(val_rows), "n_windows": len(examples),
             "label_missing": len(missing), "label_missing_examples": missing[:10],
             "val_filled_accuracy": val_acc, "best_epoch": val_acc.index(max(val_acc)) + 1,

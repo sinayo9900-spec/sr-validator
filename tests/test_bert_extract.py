@@ -120,7 +120,11 @@ def test_default_model_path_from_active(tmp_path, monkeypatch):
 def _tiny_base(tmp_path, texts, max_pos=64):
     pytest.importorskip("transformers")
     from tokenizers import Tokenizer, models, pre_tokenizers, trainers
-    from transformers import BertConfig, BertForTokenClassification, PreTrainedTokenizerFast
+    from transformers import (
+        BertConfig,
+        BertForTokenClassification,
+        PreTrainedTokenizerFast,
+    )
     tok = Tokenizer(models.WordPiece(unk_token="[UNK]"))
     tok.pre_tokenizer = pre_tokenizers.BertPreTokenizer()
     tok.train_from_iterator(texts, trainers.WordPieceTrainer(
@@ -201,3 +205,52 @@ def test_train_script_end_to_end(sets, tmp_path):
     r = json.loads((ev / "extract_bert_test_unseen.json").read_text("utf8"))
     assert r["docs"] == 6 and r["cost_usd_total"] == 0.0
     assert (tmp_path / "models/active.txt").read_text("utf8").strip() == f"seed{rep['selected_seed']}"
+
+
+def test_distill_rows_may_use_unseen_format_but_never_test_sets(sets, tmp_path):
+    distill = tmp_path / "distill"
+    generate(2, 404, distill, ["pdf-letter"])
+    rows = load_truth(distill)
+    with pytest.raises(ValueError):  # 표시 없는 처음 보는 양식은 여전히 금지
+        bert.check_trainable(sets / "train", [{**r, "dir": str(distill)} for r in rows])
+    bert.check_trainable(sets / "train", [{**r, "dir": str(distill), "label_source": "claude"} for r in rows])
+    with pytest.raises(ValueError):  # 증류 표시가 있어도 평가 세트 폴더는 금지
+        bert.check_trainable(sets / "train", [{**r, "dir": str(sets / "test_unseen"), "label_source": "claude"}
+                                              for r in load_truth(sets / "test_unseen")])
+
+
+def test_continue_training_from_model(sets, tmp_path):
+    docs = _docs(sets / "train")
+    base = _tiny_base(tmp_path, [t for t, _ in docs])
+    rows = load_truth(sets / "train")
+    first = tmp_path / "m1"
+    bert.train(sets / "train", rows[:4], rows[4:6], base=str(base), out=first, epochs=1, batch_size=4, seed=1,
+               device="cpu")
+    distill = tmp_path / "distill"
+    generate(2, 404, distill, ["pdf-letter"])
+    extra = [{**r, "dir": str(distill), "label_source": "claude"} for r in load_truth(distill)]
+    meta = bert.train(sets / "train", extra + rows[:2], rows[4:6], base="unused", out=tmp_path / "m2", epochs=1,
+                      batch_size=4, seed=1, device="cpu", init=first)
+    assert meta["init"] == str(first) and meta["n_train"] == 4
+    with pytest.raises(FileNotFoundError):
+        bert.train(sets / "train", rows[:2], rows[4:6], base="unused", out=tmp_path / "m3", epochs=1, device="cpu",
+                   init=tmp_path / "nope")
+
+
+def test_overlap_check_uses_folder_and_id(sets, tmp_path):
+    rows = load_truth(sets / "train")
+    distill = tmp_path / "distill"
+    generate(2, 404, distill, ["pdf-letter"])
+    d = [{**r, "dir": str(distill), "label_source": "claude"} for r in load_truth(distill)]
+    assert d[0]["id"] == rows[0]["id"]  # 번호는 같지만 다른 서류
+    with pytest.raises(ValueError, match="겹칩니다"):
+        bert.train(sets / "train", rows[:2], rows[1:3], base="unused", out=tmp_path / "m", device="cpu")
+    pytest.importorskip("transformers")
+    base = _tiny_base(tmp_path, [t for t, _ in _docs(sets / "train")])
+    bert.train(sets / "train", d, rows[:2], base=str(base), out=tmp_path / "m", epochs=1, device="cpu")
+
+
+def test_trainable_rejects_subfolder_of_test_set(sets):
+    rows = load_truth(sets / "train")
+    with pytest.raises(ValueError):
+        bert.check_trainable(sets / "train", [{**rows[0], "dir": str(sets / "test_unseen" / "sub")}])

@@ -1,0 +1,401 @@
+{
+ "set": "data/extract/test_seen",
+ "extractor": "sr_validator.extract.claude_cli:extract_with_claude",
+ "docs": 30,
+ "field_accuracy": 0.9969,
+ "filled_accuracy": 0.9967,
+ "doc_exact": 0.9,
+ "failures": 0,
+ "extra_fields": 0,
+ "seconds_per_doc": 8.836,
+ "cost_usd_total": 1.2862,
+ "by_format": {
+  "email": {
+   "docs": 10,
+   "field_accuracy": 1.0,
+   "filled_accuracy": 1.0,
+   "doc_exact": 1.0,
+   "failures": 0,
+   "extra_fields": 0
+  },
+  "pdf-table": {
+   "docs": 10,
+   "field_accuracy": 0.9966,
+   "filled_accuracy": 0.9964,
+   "doc_exact": 0.9,
+   "failures": 0,
+   "extra_fields": 0
+  },
+  "xlsx": {
+   "docs": 10,
+   "field_accuracy": 0.9939,
+   "filled_accuracy": 0.9935,
+   "doc_exact": 0.8,
+   "failures": 0,
+   "extra_fields": 0
+  }
+ },
+ "per_field": {
+  "booking_no": 1.0,
+  "consignee": 1.0,
+  "containers[].gross_weight_kg": 1.0,
+  "containers[].no": 1.0,
+  "containers[].packages": 1.0,
+  "containers[].seal_no": 1.0,
+  "containers[].type": 1.0,
+  "containers[].vgm_kg": 1.0,
+  "dangerous_goods": 1.0,
+  "description": 1.0,
+  "freight_term": 1.0,
+  "hs_code": 1.0,
+  "measurement_cbm": 1.0,
+  "notify": 1.0,
+  "package_unit": 1.0,
+  "place_of_delivery": 1.0,
+  "pod": 0.9,
+  "pol": 1.0,
+  "shipper": 1.0,
+  "total_gross_weight_kg": 1.0,
+  "total_packages": 1.0,
+  "un_number": 1.0,
+  "vessel_voyage": 1.0
+ },
+ "docs_detail": [
+  {
+   "id": "0001",
+   "format": "pdf-table",
+   "error": null,
+   "seconds": 9.596,
+   "cost_usd": 0.0457498,
+   "total": 41,
+   "correct": 41,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0002",
+   "format": "xlsx",
+   "error": null,
+   "seconds": 6.711,
+   "cost_usd": 0.0402898,
+   "total": 29,
+   "correct": 29,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0003",
+   "format": "email",
+   "error": null,
+   "seconds": 9.965,
+   "cost_usd": 0.0447418,
+   "total": 35,
+   "correct": 35,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0004",
+   "format": "pdf-table",
+   "error": null,
+   "seconds": 10.53,
+   "cost_usd": 0.0440018,
+   "total": 23,
+   "correct": 22,
+   "wrong": [
+    "pod"
+   ],
+   "extra": []
+  },
+  {
+   "id": "0005",
+   "format": "xlsx",
+   "error": null,
+   "seconds": 12.209,
+   "cost_usd": 0.0500298,
+   "total": 41,
+   "correct": 40,
+   "wrong": [
+    "pod"
+   ],
+   "extra": []
+  },
+  {
+   "id": "0006",
+   "format": "email",
+   "error": null,
+   "seconds": 8.659,
+   "cost_usd": 0.0435618,
+   "total": 35,
+   "correct": 35,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0007",
+   "format": "pdf-table",
+   "error": null,
+   "seconds": 7.615,
+   "cost_usd": 0.0385338,
+   "total": 23,
+   "correct": 23,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0008",
+   "format": "xlsx",
+   "error": null,
+   "seconds": 8.271,
+   "cost_usd": 0.0401698,
+   "total": 29,
+   "correct": 29,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0009",
+   "format": "email",
+   "error": null,
+   "seconds": 7.858,
+   "cost_usd": 0.0389778,
+   "total": 23,
+   "correct": 23,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0010",
+   "format": "pdf-table",
+   "error": null,
+   "seconds": 8.438,
+   "cost_usd": 0.0415098,
+   "total": 29,
+   "correct": 29,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0011",
+   "format": "xlsx",
+   "error": null,
+   "seconds": 8.398,
+   "cost_usd": 0.0411058,
+   "total": 29,
+   "correct": 29,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0012",
+   "format": "email",
+   "error": null,
+   "seconds": 8.016,
+   "cost_usd": 0.0439018,
+   "total": 35,
+   "correct": 35,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0013",
+   "format": "pdf-table",
+   "error": null,
+   "seconds": 7.923,
+   "cost_usd": 0.0389818,
+   "total": 23,
+   "correct": 23,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0014",
+   "format": "xlsx",
+   "error": null,
+   "seconds": 10.422,
+   "cost_usd": 0.0450458,
+   "total": 41,
+   "correct": 41,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0015",
+   "format": "email",
+   "error": null,
+   "seconds": 9.741,
+   "cost_usd": 0.0446578,
+   "total": 35,
+   "correct": 35,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0016",
+   "format": "pdf-table",
+   "error": null,
+   "seconds": 7.814,
+   "cost_usd": 0.0435858,
+   "total": 35,
+   "correct": 35,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0017",
+   "format": "xlsx",
+   "error": null,
+   "seconds": 11.178,
+   "cost_usd": 0.049617800000000004,
+   "total": 41,
+   "correct": 40,
+   "wrong": [
+    "pod"
+   ],
+   "extra": []
+  },
+  {
+   "id": "0018",
+   "format": "email",
+   "error": null,
+   "seconds": 10.37,
+   "cost_usd": 0.0483538,
+   "total": 41,
+   "correct": 41,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0019",
+   "format": "pdf-table",
+   "error": null,
+   "seconds": 8.327,
+   "cost_usd": 0.0432698,
+   "total": 35,
+   "correct": 35,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0020",
+   "format": "xlsx",
+   "error": null,
+   "seconds": 8.79,
+   "cost_usd": 0.0408098,
+   "total": 29,
+   "correct": 29,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0021",
+   "format": "email",
+   "error": null,
+   "seconds": 8.067,
+   "cost_usd": 0.0415858,
+   "total": 29,
+   "correct": 29,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0022",
+   "format": "pdf-table",
+   "error": null,
+   "seconds": 8.695,
+   "cost_usd": 0.0416778,
+   "total": 29,
+   "correct": 29,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0023",
+   "format": "xlsx",
+   "error": null,
+   "seconds": 8.475,
+   "cost_usd": 0.0410058,
+   "total": 29,
+   "correct": 29,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0024",
+   "format": "email",
+   "error": null,
+   "seconds": 8.467,
+   "cost_usd": 0.0427858,
+   "total": 35,
+   "correct": 35,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0025",
+   "format": "pdf-table",
+   "error": null,
+   "seconds": 8.149,
+   "cost_usd": 0.0441258,
+   "total": 35,
+   "correct": 35,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0026",
+   "format": "xlsx",
+   "error": null,
+   "seconds": 7.874,
+   "cost_usd": 0.041089799999999996,
+   "total": 29,
+   "correct": 29,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0027",
+   "format": "email",
+   "error": null,
+   "seconds": 8.161,
+   "cost_usd": 0.0412618,
+   "total": 29,
+   "correct": 29,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0028",
+   "format": "pdf-table",
+   "error": null,
+   "seconds": 7.733,
+   "cost_usd": 0.0384778,
+   "total": 23,
+   "correct": 23,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0029",
+   "format": "xlsx",
+   "error": null,
+   "seconds": 9.96,
+   "cost_usd": 0.0437778,
+   "total": 29,
+   "correct": 29,
+   "wrong": [],
+   "extra": []
+  },
+  {
+   "id": "0030",
+   "format": "email",
+   "error": null,
+   "seconds": 8.666,
+   "cost_usd": 0.043525799999999996,
+   "total": 35,
+   "correct": 35,
+   "wrong": [],
+   "extra": []
+  }
+ ]
+}

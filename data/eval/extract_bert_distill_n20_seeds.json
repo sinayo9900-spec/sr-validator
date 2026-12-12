@@ -1,0 +1,796 @@
+{
+ "labels": "claude",
+ "init": "bert_extract",
+ "seeds": [
+  1,
+  2,
+  3
+ ],
+ "selected_seed": 1,
+ "data": {
+  "distill_train": 20,
+  "seen_train": 400,
+  "val": "증류 20건(claude 라벨) + train 검증 앞 100건"
+ },
+ "train": {
+  "1": {
+   "val_filled_accuracy": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "best_epoch": 1,
+   "train_seconds": 79.8,
+   "n_train": 420,
+   "n_val": 120,
+   "n_windows": 420,
+   "label_missing": 0,
+   "epochs": 3,
+   "lr": 3e-05
+  },
+  "2": {
+   "val_filled_accuracy": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "best_epoch": 1,
+   "train_seconds": 94.8,
+   "n_train": 420,
+   "n_val": 120,
+   "n_windows": 420,
+   "label_missing": 0,
+   "epochs": 3,
+   "lr": 3e-05
+  },
+  "3": {
+   "val_filled_accuracy": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "best_epoch": 1,
+   "train_seconds": 94.6,
+   "n_train": 420,
+   "n_val": 120,
+   "n_windows": 420,
+   "label_missing": 0,
+   "epochs": 3,
+   "lr": 3e-05
+  }
+ },
+ "spread": {
+  "test_seen": {
+   "filled_accuracy": {
+    "mean": 1.0,
+    "min": 1.0,
+    "max": 1.0
+   },
+   "field_accuracy": {
+    "mean": 1.0,
+    "min": 1.0,
+    "max": 1.0
+   },
+   "doc_exact": {
+    "mean": 1.0,
+    "min": 1.0,
+    "max": 1.0
+   },
+   "seconds_per_doc": {
+    "mean": 0.015,
+    "min": 0.015,
+    "max": 0.015
+   }
+  },
+  "test_seen_30": {
+   "filled_accuracy": {
+    "mean": 1.0,
+    "min": 1.0,
+    "max": 1.0
+   },
+   "field_accuracy": {
+    "mean": 1.0,
+    "min": 1.0,
+    "max": 1.0
+   },
+   "doc_exact": {
+    "mean": 1.0,
+    "min": 1.0,
+    "max": 1.0
+   },
+   "seconds_per_doc": {
+    "mean": 0.0153,
+    "min": 0.015,
+    "max": 0.016
+   }
+  },
+  "test_unseen": {
+   "filled_accuracy": {
+    "mean": 0.9871,
+    "min": 0.9614,
+    "max": 1.0
+   },
+   "field_accuracy": {
+    "mean": 0.9879,
+    "min": 0.9637,
+    "max": 1.0
+   },
+   "doc_exact": {
+    "mean": 0.9533,
+    "min": 0.86,
+    "max": 1.0
+   },
+   "seconds_per_doc": {
+    "mean": 0.0157,
+    "min": 0.015,
+    "max": 0.016
+   }
+  },
+  "test_unseen_30": {
+   "filled_accuracy": {
+    "mean": 0.9899,
+    "min": 0.9697,
+    "max": 1.0
+   },
+   "field_accuracy": {
+    "mean": 0.9905,
+    "min": 0.9714,
+    "max": 1.0
+   },
+   "doc_exact": {
+    "mean": 0.9667,
+    "min": 0.9,
+    "max": 1.0
+   },
+   "seconds_per_doc": {
+    "mean": 0.016,
+    "min": 0.015,
+    "max": 0.017
+   }
+  }
+ },
+ "per_seed": {
+  "1": {
+   "test_seen": {
+    "docs": 200,
+    "field_accuracy": 1.0,
+    "filled_accuracy": 1.0,
+    "doc_exact": 1.0,
+    "failures": 0,
+    "extra_fields": 0,
+    "seconds_per_doc": 0.015,
+    "cost_usd_total": 0.0,
+    "by_format": {
+     "email": {
+      "docs": 66,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     },
+     "pdf-table": {
+      "docs": 67,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     },
+     "xlsx": {
+      "docs": 67,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     }
+    },
+    "per_field": {
+     "booking_no": 1.0,
+     "consignee": 1.0,
+     "containers[].gross_weight_kg": 1.0,
+     "containers[].no": 1.0,
+     "containers[].packages": 1.0,
+     "containers[].seal_no": 1.0,
+     "containers[].type": 1.0,
+     "containers[].vgm_kg": 1.0,
+     "dangerous_goods": 1.0,
+     "description": 1.0,
+     "freight_term": 1.0,
+     "hs_code": 1.0,
+     "measurement_cbm": 1.0,
+     "notify": 1.0,
+     "package_unit": 1.0,
+     "place_of_delivery": 1.0,
+     "pod": 1.0,
+     "pol": 1.0,
+     "shipper": 1.0,
+     "total_gross_weight_kg": 1.0,
+     "total_packages": 1.0,
+     "un_number": 1.0,
+     "vessel_voyage": 1.0
+    }
+   },
+   "test_seen_30": {
+    "docs": 30,
+    "field_accuracy": 1.0,
+    "filled_accuracy": 1.0,
+    "doc_exact": 1.0,
+    "failures": 0,
+    "extra_fields": 0,
+    "seconds_per_doc": 0.015,
+    "cost_usd_total": 0.0,
+    "by_format": {
+     "email": {
+      "docs": 10,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     },
+     "pdf-table": {
+      "docs": 10,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     },
+     "xlsx": {
+      "docs": 10,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     }
+    },
+    "per_field": {
+     "booking_no": 1.0,
+     "consignee": 1.0,
+     "containers[].gross_weight_kg": 1.0,
+     "containers[].no": 1.0,
+     "containers[].packages": 1.0,
+     "containers[].seal_no": 1.0,
+     "containers[].type": 1.0,
+     "containers[].vgm_kg": 1.0,
+     "dangerous_goods": 1.0,
+     "description": 1.0,
+     "freight_term": 1.0,
+     "hs_code": 1.0,
+     "measurement_cbm": 1.0,
+     "notify": 1.0,
+     "package_unit": 1.0,
+     "place_of_delivery": 1.0,
+     "pod": 1.0,
+     "pol": 1.0,
+     "shipper": 1.0,
+     "total_gross_weight_kg": 1.0,
+     "total_packages": 1.0,
+     "un_number": 1.0,
+     "vessel_voyage": 1.0
+    }
+   },
+   "test_unseen": {
+    "docs": 100,
+    "field_accuracy": 0.9637,
+    "filled_accuracy": 0.9614,
+    "doc_exact": 0.86,
+    "failures": 0,
+    "extra_fields": 78,
+    "seconds_per_doc": 0.015,
+    "cost_usd_total": 0.0,
+    "by_format": {
+     "pdf-letter": {
+      "docs": 100,
+      "field_accuracy": 0.9637,
+      "filled_accuracy": 0.9614,
+      "doc_exact": 0.86,
+      "failures": 0,
+      "extra_fields": 78
+     }
+    },
+    "per_field": {
+     "booking_no": 1.0,
+     "consignee": 1.0,
+     "containers[].gross_weight_kg": 0.9195,
+     "containers[].no": 0.9237,
+     "containers[].packages": 0.9195,
+     "containers[].seal_no": 0.9237,
+     "containers[].type": 0.9407,
+     "containers[].vgm_kg": 0.9195,
+     "dangerous_goods": 1.0,
+     "description": 1.0,
+     "freight_term": 1.0,
+     "hs_code": 1.0,
+     "measurement_cbm": 1.0,
+     "notify": 1.0,
+     "package_unit": 1.0,
+     "place_of_delivery": 1.0,
+     "pod": 0.97,
+     "pol": 0.97,
+     "shipper": 1.0,
+     "total_gross_weight_kg": 1.0,
+     "total_packages": 1.0,
+     "un_number": 1.0,
+     "vessel_voyage": 1.0
+    }
+   },
+   "test_unseen_30": {
+    "docs": 30,
+    "field_accuracy": 0.9714,
+    "filled_accuracy": 0.9697,
+    "doc_exact": 0.9,
+    "failures": 0,
+    "extra_fields": 18,
+    "seconds_per_doc": 0.016,
+    "cost_usd_total": 0.0,
+    "by_format": {
+     "pdf-letter": {
+      "docs": 30,
+      "field_accuracy": 0.9714,
+      "filled_accuracy": 0.9697,
+      "doc_exact": 0.9,
+      "failures": 0,
+      "extra_fields": 18
+     }
+    },
+    "per_field": {
+     "booking_no": 1.0,
+     "consignee": 1.0,
+     "containers[].gross_weight_kg": 0.9359,
+     "containers[].no": 0.9359,
+     "containers[].packages": 0.9359,
+     "containers[].seal_no": 0.9359,
+     "containers[].type": 0.9615,
+     "containers[].vgm_kg": 0.9359,
+     "dangerous_goods": 1.0,
+     "description": 1.0,
+     "freight_term": 1.0,
+     "hs_code": 1.0,
+     "measurement_cbm": 1.0,
+     "notify": 1.0,
+     "package_unit": 1.0,
+     "place_of_delivery": 1.0,
+     "pod": 1.0,
+     "pol": 1.0,
+     "shipper": 1.0,
+     "total_gross_weight_kg": 1.0,
+     "total_packages": 1.0,
+     "un_number": 1.0,
+     "vessel_voyage": 1.0
+    }
+   }
+  },
+  "2": {
+   "test_seen": {
+    "docs": 200,
+    "field_accuracy": 1.0,
+    "filled_accuracy": 1.0,
+    "doc_exact": 1.0,
+    "failures": 0,
+    "extra_fields": 0,
+    "seconds_per_doc": 0.015,
+    "cost_usd_total": 0.0,
+    "by_format": {
+     "email": {
+      "docs": 66,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     },
+     "pdf-table": {
+      "docs": 67,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     },
+     "xlsx": {
+      "docs": 67,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     }
+    },
+    "per_field": {
+     "booking_no": 1.0,
+     "consignee": 1.0,
+     "containers[].gross_weight_kg": 1.0,
+     "containers[].no": 1.0,
+     "containers[].packages": 1.0,
+     "containers[].seal_no": 1.0,
+     "containers[].type": 1.0,
+     "containers[].vgm_kg": 1.0,
+     "dangerous_goods": 1.0,
+     "description": 1.0,
+     "freight_term": 1.0,
+     "hs_code": 1.0,
+     "measurement_cbm": 1.0,
+     "notify": 1.0,
+     "package_unit": 1.0,
+     "place_of_delivery": 1.0,
+     "pod": 1.0,
+     "pol": 1.0,
+     "shipper": 1.0,
+     "total_gross_weight_kg": 1.0,
+     "total_packages": 1.0,
+     "un_number": 1.0,
+     "vessel_voyage": 1.0
+    }
+   },
+   "test_seen_30": {
+    "docs": 30,
+    "field_accuracy": 1.0,
+    "filled_accuracy": 1.0,
+    "doc_exact": 1.0,
+    "failures": 0,
+    "extra_fields": 0,
+    "seconds_per_doc": 0.015,
+    "cost_usd_total": 0.0,
+    "by_format": {
+     "email": {
+      "docs": 10,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     },
+     "pdf-table": {
+      "docs": 10,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     },
+     "xlsx": {
+      "docs": 10,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     }
+    },
+    "per_field": {
+     "booking_no": 1.0,
+     "consignee": 1.0,
+     "containers[].gross_weight_kg": 1.0,
+     "containers[].no": 1.0,
+     "containers[].packages": 1.0,
+     "containers[].seal_no": 1.0,
+     "containers[].type": 1.0,
+     "containers[].vgm_kg": 1.0,
+     "dangerous_goods": 1.0,
+     "description": 1.0,
+     "freight_term": 1.0,
+     "hs_code": 1.0,
+     "measurement_cbm": 1.0,
+     "notify": 1.0,
+     "package_unit": 1.0,
+     "place_of_delivery": 1.0,
+     "pod": 1.0,
+     "pol": 1.0,
+     "shipper": 1.0,
+     "total_gross_weight_kg": 1.0,
+     "total_packages": 1.0,
+     "un_number": 1.0,
+     "vessel_voyage": 1.0
+    }
+   },
+   "test_unseen": {
+    "docs": 100,
+    "field_accuracy": 1.0,
+    "filled_accuracy": 1.0,
+    "doc_exact": 1.0,
+    "failures": 0,
+    "extra_fields": 0,
+    "seconds_per_doc": 0.016,
+    "cost_usd_total": 0.0,
+    "by_format": {
+     "pdf-letter": {
+      "docs": 100,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     }
+    },
+    "per_field": {
+     "booking_no": 1.0,
+     "consignee": 1.0,
+     "containers[].gross_weight_kg": 1.0,
+     "containers[].no": 1.0,
+     "containers[].packages": 1.0,
+     "containers[].seal_no": 1.0,
+     "containers[].type": 1.0,
+     "containers[].vgm_kg": 1.0,
+     "dangerous_goods": 1.0,
+     "description": 1.0,
+     "freight_term": 1.0,
+     "hs_code": 1.0,
+     "measurement_cbm": 1.0,
+     "notify": 1.0,
+     "package_unit": 1.0,
+     "place_of_delivery": 1.0,
+     "pod": 1.0,
+     "pol": 1.0,
+     "shipper": 1.0,
+     "total_gross_weight_kg": 1.0,
+     "total_packages": 1.0,
+     "un_number": 1.0,
+     "vessel_voyage": 1.0
+    }
+   },
+   "test_unseen_30": {
+    "docs": 30,
+    "field_accuracy": 1.0,
+    "filled_accuracy": 1.0,
+    "doc_exact": 1.0,
+    "failures": 0,
+    "extra_fields": 0,
+    "seconds_per_doc": 0.015,
+    "cost_usd_total": 0.0,
+    "by_format": {
+     "pdf-letter": {
+      "docs": 30,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     }
+    },
+    "per_field": {
+     "booking_no": 1.0,
+     "consignee": 1.0,
+     "containers[].gross_weight_kg": 1.0,
+     "containers[].no": 1.0,
+     "containers[].packages": 1.0,
+     "containers[].seal_no": 1.0,
+     "containers[].type": 1.0,
+     "containers[].vgm_kg": 1.0,
+     "dangerous_goods": 1.0,
+     "description": 1.0,
+     "freight_term": 1.0,
+     "hs_code": 1.0,
+     "measurement_cbm": 1.0,
+     "notify": 1.0,
+     "package_unit": 1.0,
+     "place_of_delivery": 1.0,
+     "pod": 1.0,
+     "pol": 1.0,
+     "shipper": 1.0,
+     "total_gross_weight_kg": 1.0,
+     "total_packages": 1.0,
+     "un_number": 1.0,
+     "vessel_voyage": 1.0
+    }
+   }
+  },
+  "3": {
+   "test_seen": {
+    "docs": 200,
+    "field_accuracy": 1.0,
+    "filled_accuracy": 1.0,
+    "doc_exact": 1.0,
+    "failures": 0,
+    "extra_fields": 0,
+    "seconds_per_doc": 0.015,
+    "cost_usd_total": 0.0,
+    "by_format": {
+     "email": {
+      "docs": 66,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     },
+     "pdf-table": {
+      "docs": 67,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     },
+     "xlsx": {
+      "docs": 67,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     }
+    },
+    "per_field": {
+     "booking_no": 1.0,
+     "consignee": 1.0,
+     "containers[].gross_weight_kg": 1.0,
+     "containers[].no": 1.0,
+     "containers[].packages": 1.0,
+     "containers[].seal_no": 1.0,
+     "containers[].type": 1.0,
+     "containers[].vgm_kg": 1.0,
+     "dangerous_goods": 1.0,
+     "description": 1.0,
+     "freight_term": 1.0,
+     "hs_code": 1.0,
+     "measurement_cbm": 1.0,
+     "notify": 1.0,
+     "package_unit": 1.0,
+     "place_of_delivery": 1.0,
+     "pod": 1.0,
+     "pol": 1.0,
+     "shipper": 1.0,
+     "total_gross_weight_kg": 1.0,
+     "total_packages": 1.0,
+     "un_number": 1.0,
+     "vessel_voyage": 1.0
+    }
+   },
+   "test_seen_30": {
+    "docs": 30,
+    "field_accuracy": 1.0,
+    "filled_accuracy": 1.0,
+    "doc_exact": 1.0,
+    "failures": 0,
+    "extra_fields": 0,
+    "seconds_per_doc": 0.016,
+    "cost_usd_total": 0.0,
+    "by_format": {
+     "email": {
+      "docs": 10,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     },
+     "pdf-table": {
+      "docs": 10,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     },
+     "xlsx": {
+      "docs": 10,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     }
+    },
+    "per_field": {
+     "booking_no": 1.0,
+     "consignee": 1.0,
+     "containers[].gross_weight_kg": 1.0,
+     "containers[].no": 1.0,
+     "containers[].packages": 1.0,
+     "containers[].seal_no": 1.0,
+     "containers[].type": 1.0,
+     "containers[].vgm_kg": 1.0,
+     "dangerous_goods": 1.0,
+     "description": 1.0,
+     "freight_term": 1.0,
+     "hs_code": 1.0,
+     "measurement_cbm": 1.0,
+     "notify": 1.0,
+     "package_unit": 1.0,
+     "place_of_delivery": 1.0,
+     "pod": 1.0,
+     "pol": 1.0,
+     "shipper": 1.0,
+     "total_gross_weight_kg": 1.0,
+     "total_packages": 1.0,
+     "un_number": 1.0,
+     "vessel_voyage": 1.0
+    }
+   },
+   "test_unseen": {
+    "docs": 100,
+    "field_accuracy": 1.0,
+    "filled_accuracy": 1.0,
+    "doc_exact": 1.0,
+    "failures": 0,
+    "extra_fields": 0,
+    "seconds_per_doc": 0.016,
+    "cost_usd_total": 0.0,
+    "by_format": {
+     "pdf-letter": {
+      "docs": 100,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     }
+    },
+    "per_field": {
+     "booking_no": 1.0,
+     "consignee": 1.0,
+     "containers[].gross_weight_kg": 1.0,
+     "containers[].no": 1.0,
+     "containers[].packages": 1.0,
+     "containers[].seal_no": 1.0,
+     "containers[].type": 1.0,
+     "containers[].vgm_kg": 1.0,
+     "dangerous_goods": 1.0,
+     "description": 1.0,
+     "freight_term": 1.0,
+     "hs_code": 1.0,
+     "measurement_cbm": 1.0,
+     "notify": 1.0,
+     "package_unit": 1.0,
+     "place_of_delivery": 1.0,
+     "pod": 1.0,
+     "pol": 1.0,
+     "shipper": 1.0,
+     "total_gross_weight_kg": 1.0,
+     "total_packages": 1.0,
+     "un_number": 1.0,
+     "vessel_voyage": 1.0
+    }
+   },
+   "test_unseen_30": {
+    "docs": 30,
+    "field_accuracy": 1.0,
+    "filled_accuracy": 1.0,
+    "doc_exact": 1.0,
+    "failures": 0,
+    "extra_fields": 0,
+    "seconds_per_doc": 0.017,
+    "cost_usd_total": 0.0,
+    "by_format": {
+     "pdf-letter": {
+      "docs": 30,
+      "field_accuracy": 1.0,
+      "filled_accuracy": 1.0,
+      "doc_exact": 1.0,
+      "failures": 0,
+      "extra_fields": 0
+     }
+    },
+    "per_field": {
+     "booking_no": 1.0,
+     "consignee": 1.0,
+     "containers[].gross_weight_kg": 1.0,
+     "containers[].no": 1.0,
+     "containers[].packages": 1.0,
+     "containers[].seal_no": 1.0,
+     "containers[].type": 1.0,
+     "containers[].vgm_kg": 1.0,
+     "dangerous_goods": 1.0,
+     "description": 1.0,
+     "freight_term": 1.0,
+     "hs_code": 1.0,
+     "measurement_cbm": 1.0,
+     "notify": 1.0,
+     "package_unit": 1.0,
+     "place_of_delivery": 1.0,
+     "pod": 1.0,
+     "pol": 1.0,
+     "shipper": 1.0,
+     "total_gross_weight_kg": 1.0,
+     "total_packages": 1.0,
+     "un_number": 1.0,
+     "vessel_voyage": 1.0
+    }
+   }
+  }
+ }
+}
