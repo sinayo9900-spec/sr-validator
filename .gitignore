@@ -3,3 +3,5 @@
 data/out/
 __pycache__/
 data/app.db*
+models/
+data/extract/

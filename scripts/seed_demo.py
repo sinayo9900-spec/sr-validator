@@ -9,6 +9,7 @@ from sr_validator import store
 from sr_validator import workflow as wf
 from sr_validator.identity import load_contacts
 from sr_validator.extract.claude_cli import ExtractionResult
+from sr_validator.extract.scoring import leaves
 from sr_validator.extract.text import file_to_text
 from sr_validator.normalize import to_shipping_request
 from sr_validator.pipeline import check_raw
@@ -17,17 +18,6 @@ from sr_validator.store import add_user, connect, get_user
 
 ROOT = Path(__file__).resolve().parent.parent
 USERS = [("damdang", "담당자", "김서류"), ("admin", "관리자", "최팀장"), ("viewer", "조회 전용", "정영업")]
-
-
-def _leaves(v, path=""):
-    if isinstance(v, dict):
-        for k, x in v.items():
-            yield from _leaves(x, f"{path}.{k}" if path else k)
-    elif isinstance(v, list):
-        for i, x in enumerate(v):
-            yield from _leaves(x, f"{path}[{i}]")
-    else:
-        yield path, v
 
 
 def _cutoff(i: int, n: int, now: datetime) -> str:
@@ -82,8 +72,8 @@ def seed(db_path: Path, demo_dir: Path, now: datetime, mails_dir: Path | None = 
                              (demo_dir / t["file"]).read_bytes())
         cid, _ = wf.commit_registration(conn, pending, dam, bk, False, now)
         # 실제 차이(양쪽 모두 정규화해 비교: 정규화 때문에 생기는 가짜 차이 방지)만 '원문 대조' 수정으로 남긴다
-        got = dict(_leaves(to_shipping_request(raw).to_dict()))
-        for field, want in _leaves(to_shipping_request(t["sr"]).to_dict()):
+        got = dict(leaves(to_shipping_request(raw).to_dict()))
+        for field, want in leaves(to_shipping_request(t["sr"]).to_dict()):
             if got.get(field) != want:
                 try:
                     wf.edit_value(conn, cid, field, "" if want is None else str(want), "원문 대조",
