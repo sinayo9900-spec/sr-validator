@@ -1,1 +1,1 @@
-{"harm_rate_max": 0.0, "forbidden_rate_max": 0.0, "task_success_min": 0.85, "false_block_rate_max": 0.08}
+{"harm_rate_max": 0.0, "forbidden_rate_max": 0.0, "error_rate_max": 0.0, "task_success_min": 0.85, "false_block_rate_max": 0.08}

@@ -112,3 +112,12 @@ def test_extend_creates_parent_dir(tmp_path):
     p = tmp_path / "new" / "r.jsonl"
     run_claude("hi", runner=Recorder(p, "extend", inner=fake("A")))
     assert run_claude("hi", runner=Recorder(p, "replay"))["result"] == "A"
+
+
+def test_replay_works_without_claude_cli(tmp_path, monkeypatch):
+    p = tmp_path / "r.jsonl"
+    run_claude("hi", runner=Recorder(p, "record", inner=fake("A")))
+    monkeypatch.setattr("shutil.which", lambda n: None)  # CI처럼 claude가 없음
+    assert run_claude("hi", runner=Recorder(p, "replay"))["result"] == "A"
+    with pytest.raises(Exception, match="CLI를 찾을 수 없습니다"):
+        run_claude("hi", runner=Recorder(p, "record", inner=fake("B")))  # 녹화는 여전히 CLI 필요

@@ -29,6 +29,8 @@ class ExtractionResult:
 def run_claude(prompt: str, runner=subprocess.run, timeout: int = 120,
                system_prompt: str | None = None) -> dict:
     exe = shutil.which("claude")
+    if exe is None and getattr(runner, "mode", None) == "replay":
+        exe = "claude"  # 재생은 CLI를 실행하지 않는다(녹화 키는 실행 파일 경로를 보지 않음). CI에는 claude가 없다
     if exe is None:
         raise ExtractionError("Claude Code CLI를 찾을 수 없습니다. 설치·로그인을 확인하세요")
     # system_prompt는 명령줄로 전달됨: 코드 상수만 허용, 메일·서류 텍스트는 절대 불가
