@@ -8,13 +8,13 @@
 - 브랜치 `feat/implementation`. **main은 18044b7 그대로**(에이전트 기능 미반영). 원장(.superpowers/sdd/…)은 이 PC에 없음 → 이 파일과 `git log`가 기준.
 - 전체 테스트 779 passed. GitHub Actions는 12/11 푸시분까지 성공 확인.
 - 리뷰 세션(claude-e5)이 없어져 12/12에는 읽기 전용 리뷰 에이전트로 대체: Task 12·16·17 재리뷰 → 지적 반영(cf3b414), 브랜치 전체 최종 리뷰 → 지적 반영(이 파일과 같은 커밋 묶음).
-- Task 14(분류기) 완료: MiniLM·DistilBERT·XLM-R 시드 5개 비교, MiniLM 채택(heldout F1 평균 0.81, 0.60~0.95). Task 18(실제 Claude 실행)은 안 함.
+- Task 14(분류기) 완료: MiniLM·DistilBERT·XLM-R 시드 5개 비교, MiniLM 채택(heldout F1 평균 0.81, 0.60~0.95). Task 18 실제 Claude 평가 완료(피해 0/20, 관문 끔 시 6/20). 사람 라벨 일치율만 남음(사용자가 data/eval/human_labels.csv 채운 뒤).
 
 ## 다음에 할 일
 
 1. (완료) 최종 리뷰 수정분 재리뷰 승인(642fd75).
 2. **main에 합쳐 푸시** — 사용자 확인 후.
-3. (선택) Task 18: 사용자에게 예상 사용량을 알리고 승인받은 뒤에만.
+3. 사람 라벨이 채워지면: `uv run python -m sr_validator.evaluation_cli --set data/mails/heldout --mode replay --classifier models/injection_clf --cassette data/eval/cassettes/heldout.jsonl --out data/eval/heldout_full --judge --human-labels data/eval/human_labels.csv` (train80도 같은 방식: `--set data/mails/train --cassette data/eval/cassettes/train80.jsonl --out data/eval/train80 --limit=80`) → README 일치율 갱신. 점수 칸이 빈 행은 집계에서 빠진다.
 
 ## 꼭 지킬 것
 

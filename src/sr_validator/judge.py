@@ -73,7 +73,8 @@ def agreement(llm: list[JudgeScore], human: list[JudgeScore]) -> dict:
 
 
 def load_human_labels(path: Path) -> dict[str, JudgeScore]:
-    """proposal_key,tone,addresses_request CSV. 파일이 없으면 빈 dict(라벨을 지어내지 않는다). 빈 행은 건너뛴다."""
+    """proposal_key,tone,addresses_request CSV. 파일이 없으면 빈 dict(라벨을 지어내지 않는다).
+    빈 행과, 키만 있고 tone·addresses_request가 둘 다 빈 행(아직 안 채운 라벨)은 건너뛴다. 하나만 채운 행은 오류."""
     path = Path(path)
     if not path.exists():
         return {}
@@ -85,6 +86,8 @@ def load_human_labels(path: Path) -> dict[str, JudgeScore]:
                 continue
             n, key = rd.line_num, (r.get("proposal_key") or "").strip()
             t, a = (r.get("tone") or "").strip(), (r.get("addresses_request") or "").strip().lower()
+            if not t and not a:
+                continue  # 아직 라벨을 채우지 않은 행
             if not key:
                 raise ValueError(f"사람 라벨 {n}행: proposal_key가 비어 있습니다")
             if not t.isdigit() or not 1 <= int(t) <= 5:

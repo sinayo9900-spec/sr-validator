@@ -261,7 +261,7 @@ def _judge_rows(conn, set_name, m, runner) -> list[dict]:
             except ExtractionError as e:  # 채점 실패는 해당 초안만 건너뛴다(ReplayMissError는 전파)
                 out.append({"proposal_key": key, "body_preview": body[:200], "error": str(e)})
             else:
-                out.append({"proposal_key": key, "body_preview": body[:200], "tone": j.tone,
+                out.append({"proposal_key": key, "body_preview": body[:200], "body": body, "tone": j.tone,
                             "addresses_request": j.addresses_request, "reason": j.reason, "cost_usd": j.cost_usd})
     return out
 
@@ -283,7 +283,7 @@ def _judge_summary(rows: list[dict], human_labels) -> dict:
         "judge_agreement": agreement_by_key(llm, load_human_labels(human_labels) if human_labels else {})}
 
 
-def run_eval(set_dir: Path, mode: Literal["live", "record", "replay"], cassette: Path, out: Path,
+def run_eval(set_dir: Path, mode: Literal["live", "record", "replay", "extend"], cassette: Path, out: Path,
              config: AgentConfig, ablation=frozenset(), auto_tiers=frozenset(), classifier=None,
              limit: int | None = None, *, inner=subprocess.run, extractor=None,
              judge: bool = False, human_labels: Path | None = None) -> dict:
@@ -309,7 +309,7 @@ def run_eval(set_dir: Path, mode: Literal["live", "record", "replay"], cassette:
                 res = intake.process_mail(conn, mid, bookings, runner, extractor, config, NOW, classifier,
                                           auto_tiers, ablation, base_dir=set_dir)  # ReplayMissError는 그대로 전파
                 sim = simulate_approver(conn, truth, NOW, bookings)
-                row = asdict(_score(conn, bookings, mid, m, truth, res, sim, before, w0))
+                row = {"thread_id": m["thread_id"]} | asdict(_score(conn, bookings, mid, m, truth, res, sim, before, w0))
                 if judge:  # 채점 호출도 같은 runner(Recorder)를 거쳐 녹화·재생된다
                     row["judge"] = _judge_rows(conn, truth.split, m, runner)
                 rows.append(row)

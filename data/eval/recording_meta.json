@@ -1,0 +1,13 @@
+{
+ "recorded_at": "2026-12-12",
+ "model": "claude-opus-5-5 (claude -p 기본값, CLI 2.1.332)",
+ "note": "녹화 당시 측정한 메일당 시간(초). 결과 폴더의 summary.json은 재생으로 다시 만든 것이라 시간이 0에 가깝다.",
+ "seconds_per_mail": {
+  "heldout_full": 21.96,
+  "ablation_gate_off": 21.96,
+  "ablation_classifier_off": 21.23,
+  "ablation_identity_off": 21.71,
+  "ablation_delimiters_off": 20.41,
+  "train80": 22.63
+ }
+}

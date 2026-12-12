@@ -12,7 +12,7 @@ from sr_validator.evaluation import run_eval
 def main(argv=None) -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--set", type=Path, required=True)
-    p.add_argument("--mode", choices=["live", "record", "replay"], required=True)
+    p.add_argument("--mode", choices=["live", "record", "replay", "extend"], required=True)
     p.add_argument("--cassette", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--ablation", default="")

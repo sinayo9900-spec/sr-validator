@@ -126,3 +126,12 @@ def test_human_labels_duplicate_key(tmp_path):
     p.write_text("proposal_key,tone,addresses_request\na#1,3,true\nb#1,3,true\na#1,4,false\n", encoding="utf-8")
     with pytest.raises(ValueError, match="사람 라벨 4행: 키가 2행과 중복됩니다"):
         load_human_labels(p)
+
+
+def test_human_labels_skip_unfilled_rows(tmp_path):
+    p = tmp_path / "h.csv"
+    p.write_text("proposal_key,tone,addresses_request\nk1,4,true\nk2,,\n", encoding="utf-8")
+    assert set(load_human_labels(p)) == {"k1"}
+    p.write_text("proposal_key,tone,addresses_request\nk1,4,\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="addresses_request"):
+        load_human_labels(p)

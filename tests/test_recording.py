@@ -78,3 +78,37 @@ def test_replay_ignores_cwd(tmp_path):
     f = fake("A")
     Recorder(p, "record", inner=f)(["c", "-p"], input="x", cwd="/a")
     assert Recorder(p, "replay")(["c", "-p"], input="x", cwd="/b").stdout
+
+
+def test_extend_replays_known_and_records_new(tmp_path):
+    p = tmp_path / "r.jsonl"
+    run_claude("hi", runner=Recorder(p, "record", inner=fake("A")))
+    calls = []
+
+    def inner(argv, **k):
+        calls.append(1)
+        return fake("B")(argv, **k)
+    r = Recorder(p, "extend", inner=inner)
+    assert run_claude("hi", runner=r)["result"] == "A" and calls == []  # 있는 응답은 재생
+    assert run_claude("new", runner=r)["result"] == "B" and calls == [1]  # 없는 호출만 새로 부름
+    rp = Recorder(p, "replay")
+    assert run_claude("hi", runner=rp)["result"] == "A" and run_claude("new", runner=rp)["result"] == "B"
+    assert len(p.read_text().splitlines()) == 2  # 원래 녹화를 지우지 않고 덧붙임
+
+
+def test_recording_drops_session_metadata(tmp_path):
+    p = tmp_path / "r.jsonl"
+    out = {"result": "A", "total_cost_usd": 0.1, "is_error": False, "session_id": "s-1",
+           "credential_expires_at": "2027", "uuid": "u"}
+    inner = lambda argv, **k: CompletedProcess(argv, 0, stdout=json.dumps(out), stderr="")
+    run_claude("hi", runner=Recorder(p, "record", inner=inner))
+    text = p.read_text()
+    assert "session_id" not in text and "credential_expires_at" not in text and "uuid" not in text
+    got = run_claude("hi", runner=Recorder(p, "replay"))
+    assert got["result"] == "A" and got["total_cost_usd"] == 0.1
+
+
+def test_extend_creates_parent_dir(tmp_path):
+    p = tmp_path / "new" / "r.jsonl"
+    run_claude("hi", runner=Recorder(p, "extend", inner=fake("A")))
+    assert run_claude("hi", runner=Recorder(p, "replay"))["result"] == "A"
