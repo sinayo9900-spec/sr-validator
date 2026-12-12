@@ -42,13 +42,16 @@ def _gb(b) -> float:
     return round(b / 2**30, 2)
 
 
-def _free(*objs) -> None:
+def _clear() -> None:
+    """호출자가 참조를 모두 지운 뒤 부른다(MPS 캐시 반환)."""
     import torch
-    for o in objs:
-        del o
     gc.collect()
     if torch.backends.mps.is_available():
         torch.mps.empty_cache()
+
+
+EXTRACTOR = {"lora": "sr_validator.extract.lora:extract_with_lora",
+             "lora_zeroshot": "sr_validator.extract.lora:extract_zero_shot"}
 
 
 def run_eval(name: str, ex, sets_dir: Path, eval_dir: Path, limit: int | None, report: dict) -> None:
@@ -58,7 +61,7 @@ def run_eval(name: str, ex, sets_dir: Path, eval_dir: Path, limit: int | None, r
         r = score(w, sets_dir / s, limit=limit, warmup=1)
         suffix = "_30" if limit == 30 else ""
         out = eval_dir / f"extract_{name}_{s}{suffix}.json"
-        out.write_text(json.dumps({"set": str(sets_dir / s), "extractor": f"sr_validator.extract.lora ({name})", **r},
+        out.write_text(json.dumps({"set": str(sets_dir / s), "extractor": EXTRACTOR[name], **r},
                                   ensure_ascii=False, indent=1), "utf8")
         errs = [d["error"] for d in r["docs_detail"] if d["error"]]
         report["runs"][out.stem] = {
@@ -97,15 +100,14 @@ def main(argv=None) -> None:
         ex = lora.LoraExtractor()
         run_eval("lora_zeroshot", ex, a.sets, a.eval_dir, limit, report)
         save()
-        _free(ex)
 
     def tuned(limit):
         ex = lora.LoraExtractor(adapter=a.out)
         run_eval("lora", ex, a.sets, a.eval_dir, limit, report)
         save()
-        _free(ex)
 
     for ph in a.phases:
+        _clear()
         print("==", ph, flush=True)
         if ph == "zs30":
             zero_shot(30)
@@ -125,7 +127,8 @@ def main(argv=None) -> None:
                 "formats": sorted({r["format"] for r in recs}), "epochs": a.epochs,
                 "peak_mps_gb": _gb(meta["peak_mps_bytes"]), "gradient_checkpointing": True, "batch_size": 1}
             save()
-            _free(meta["model"], model)
+            del meta, model  # 학습한 모델이 다음 단계 메모리 측정에 섞이지 않게
+
         elif ph == "val":
             # 건전성 확인만(체크포인트·하이퍼파라미터를 고르지 않음): 검증 세트 앞 30건
             ex = lora.LoraExtractor(adapter=a.out)
@@ -141,7 +144,7 @@ def main(argv=None) -> None:
             report["val30"] = {"filled_accuracy": round(ok / tot, 4), "failures": fails}
             print("val30", report["val30"], flush=True)
             save()
-            _free(ex)
+            del ex
     save()
 
 

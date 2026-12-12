@@ -1,6 +1,6 @@
 {
  "set": "data/extract/test_unseen",
- "extractor": "sr_validator.extract.lora (lora_zeroshot)",
+ "extractor": "sr_validator.extract.lora:extract_zero_shot",
  "docs": 100,
  "field_accuracy": 0.3906,
  "filled_accuracy": 0.3519,

@@ -56,6 +56,27 @@ def test_target_keeps_number_when_document_shows_other_format():
     assert t["total_gross_weight_kg"] == 6589.0
 
 
+def test_target_copies_metric_ton_weights_as_written():
+    sr = {**SR, "total_gross_weight_kg": 11386.0, "containers": [{**SR["containers"][0], "gross_weight_kg": 11386.0,
+                                                                   "vgm_kg": 13700.0}]}
+    text = "Gross Weight: 11.386 MT\nCargo Weight 11.386 MT; Verified Gross Mass 13.700 MT"
+    t = json.loads(lora.target_json(text, sr))
+    assert t["total_gross_weight_kg"] == "11.386 MT" and t["containers"][0]["vgm_kg"] == "13.700 MT"
+
+
+@pytest.mark.parametrize("s, done", [
+    ('{"booking_no":"KB1","containers":[{"no":"X"}]}', True),
+    ('```json\n{"booking_no":"KB1"}\n```', True),
+    ('{"booking_no":"KB1","containers":[{"no":"X"}', False),
+    # 바깥 객체가 안 끝났는데 안쪽 객체에 SR 키가 있어도 멈추지 않는다
+    ('{"booking_no":"KB1","containers":[{"no":"X","description":"PAINT"}', False),
+    ('{"note":1} and then', False),
+    ('{"note":1} {"booking_no":"KB1"}', True),
+])
+def test_json_complete_waits_for_outermost_object(s, done):
+    assert lora.json_complete(s) is done
+
+
 def test_parse_output_reads_first_json_object_with_shipping_keys():
     s = 'Sure! here: {"note": 1} then {"booking_no": "KB1", "containers": []} trailing'
     assert lora.parse_output(s) == {"booking_no": "KB1", "containers": []}
@@ -101,6 +122,17 @@ def test_training_refuses_unseen_letter_format_even_in_train_dir(tmp_path):
 def test_train_refuses_unseen_letter_examples():
     with pytest.raises(ValueError):
         lora.train([{"text": TEXT, "sr": SR, "format": "pdf-letter"}], model=None, tokenizer=None)
+
+
+def test_train_refuses_validation_ids():
+    with pytest.raises(ValueError):
+        lora.train([{"id": "1801", "text": TEXT, "sr": SR, "format": "email"}], model=None, tokenizer=None)
+
+
+def test_training_refuses_train_dir_under_demo_or_test(tmp_path):
+    d = _write_set(tmp_path / "demo" / "train", _rows(3))
+    with pytest.raises(ValueError):
+        lora.training_records(d, 3)
 
 
 def test_extractor_returns_zero_cost_and_raw_dict():
@@ -154,6 +186,17 @@ def test_tiny_model_trains_one_step_and_generates(tiny, tmp_path):
     # 무작위 모델의 출력은 JSON이 아니다: 파싱 실패는 ExtractionError로 올라와 채점기가 실패로 센다
     with pytest.raises(ExtractionError):
         ex(TEXT)
+
+
+def test_encode_example_masks_prompt_and_learns_target_plus_eos(tiny):
+    _, tok = tiny
+    ids, labels = lora.encode_example(tok, TEXT, SR)
+    n_prompt = len(tok(lora._chat(tok, TEXT), add_special_tokens=False)["input_ids"])
+    assert len(ids) == len(labels)
+    assert labels[:n_prompt] == [-100] * n_prompt
+    assert labels[n_prompt:] == ids[n_prompt:]
+    want = tok(lora.target_json(TEXT, SR) + tok.eos_token, add_special_tokens=False)["input_ids"]
+    assert labels[n_prompt:] == want and want[-1] == tok.eos_token_id
 
 
 def test_saved_adapter_loads_back_onto_base(tiny, tmp_path):

@@ -17,7 +17,7 @@ import time
 from functools import cache
 from pathlib import Path
 
-from sr_validator.extract.claude_cli import ExtractionResult, _first_json_object, _prompt
+from sr_validator.extract.claude_cli import _KEYS, ExtractionResult, _first_json_object, _prompt
 from sr_validator.extract.text import file_to_text
 
 DEFAULT_BASE = "Qwen/Qwen2.5-1.5B-Instruct"
@@ -25,6 +25,7 @@ DEFAULT_ADAPTER = Path("models/lora_extract")
 TRAIN_SET_NAME = "train"
 N_TRAIN_POOL = 1800  # train의 앞 1800건만 학습에 쓴다. 1801~2000은 검증 세트
 UNSEEN_FORMATS = {"pdf-letter"}
+_FORBIDDEN_DIRS = {"demo", "test_seen", "test_unseen"}
 _WEIGHT_KEYS = {"gross_weight_kg", "vgm_kg", "total_gross_weight_kg"}
 LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
 
@@ -61,11 +62,27 @@ def parse_output(s: str) -> dict:
     return _first_json_object(s or "")
 
 
+def json_complete(s: str) -> bool:
+    """맨 바깥 JSON 객체 중 SR 키를 가진 것이 완전히 닫혔는가(생성 중단 조건).
+    바깥 객체가 아직 열려 있으면, 그 안쪽 객체에 SR 키가 있어도 False다."""
+    dec = json.JSONDecoder()
+    i = s.find("{")
+    while i != -1:
+        try:
+            obj, end = dec.raw_decode(s, i)
+        except ValueError:
+            return False  # 바깥 객체가 아직 안 끝남
+        if isinstance(obj, dict) and obj.keys() & _KEYS:
+            return True
+        i = s.find("{", end)
+    return False
+
+
 # ---- 데이터(누출 방지) ----
 
 def _load(set_dir: Path) -> list[dict]:
     set_dir = Path(set_dir)
-    if set_dir.name != TRAIN_SET_NAME:
+    if set_dir.name != TRAIN_SET_NAME or _FORBIDDEN_DIRS & set(set_dir.resolve().parts):
         raise ValueError(f"학습·검증 예시는 train 세트에서만 만듭니다: {set_dir}")
     rows = [json.loads(x) for x in (set_dir / "truth.jsonl").read_text("utf8").splitlines() if x.strip()]
     bad = [r["id"] for r in rows if r.get("format") in UNSEEN_FORMATS]
@@ -136,6 +153,9 @@ def train(examples: list[dict], model, tokenizer, out: Path | None = None, *, st
     bad = [e.get("id") or i for i, e in enumerate(examples) if e.get("format") in UNSEEN_FORMATS]
     if bad:
         raise ValueError(f"처음 보는 양식(pdf-letter)은 학습에 쓰지 않습니다: {bad[:5]}")
+    val = [e["id"] for e in examples if "id" in e and int(e["id"]) > N_TRAIN_POOL]
+    if val:
+        raise ValueError(f"검증 세트(id {N_TRAIN_POOL + 1}~)는 학습에 쓰지 않습니다: {val[:5]}")
     import torch
     from peft import LoraConfig, get_peft_model
 
@@ -189,18 +209,14 @@ def train(examples: list[dict], model, tokenizer, out: Path | None = None, *, st
 
 
 def _json_done_criteria(tokenizer, prompt_len: int):
-    """첫 JSON 객체가 닫히면 생성을 멈춘다(제로샷 모델이 뒤에 설명을 덧붙이는 시간을 아낌)."""
+    """맨 바깥 JSON 객체가 닫히면 생성을 멈춘다(제로샷 모델이 뒤에 설명을 덧붙이는 시간을 아낌)."""
     from transformers import StoppingCriteria
 
     class JsonDone(StoppingCriteria):
         def __call__(self, input_ids, scores, **kw):
             if "}" not in tokenizer.decode(input_ids[0, -1:]):
                 return False
-            try:
-                parse_output(tokenizer.decode(input_ids[0, prompt_len:], skip_special_tokens=True))
-                return True
-            except Exception:  # noqa: BLE001 — 아직 JSON이 덜 끝남
-                return False
+            return json_complete(tokenizer.decode(input_ids[0, prompt_len:], skip_special_tokens=True))
     return JsonDone()
 
 
