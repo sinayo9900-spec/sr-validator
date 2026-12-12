@@ -1,0 +1,51 @@
+{
+ "note": "기본 모델 선택(시드 1, 검증 세트만, test 미사용). scripts/train_bert_extract.py --base <모델> --seeds 1 --no-test",
+ "distilbert-base-multilingual-cased": {
+  "base": "distilbert-base-multilingual-cased",
+  "epochs": 4,
+  "lr": 5e-05,
+  "batch_size": 8,
+  "seed": 1,
+  "device": "mps",
+  "max_len": 512,
+  "n_train": 1800,
+  "n_val": 200,
+  "n_windows": 1800,
+  "label_missing": 0,
+  "label_missing_examples": [],
+  "val_filled_accuracy": [
+   0.9976,
+   1.0,
+   1.0,
+   1.0
+  ],
+  "best_epoch": 2,
+  "train_seconds": 505.3,
+  "val_seconds": 13.0,
+  "final_loss": 0.0042
+ },
+ "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": {
+  "base": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "epochs": 4,
+  "lr": 5e-05,
+  "batch_size": 8,
+  "seed": 1,
+  "device": "mps",
+  "max_len": 512,
+  "n_train": 1800,
+  "n_val": 200,
+  "n_windows": 1800,
+  "label_missing": 0,
+  "label_missing_examples": [],
+  "val_filled_accuracy": [
+   0.3841,
+   0.5499,
+   0.5597,
+   0.569
+  ],
+  "best_epoch": 4,
+  "train_seconds": 477.6,
+  "val_seconds": 11.7,
+  "final_loss": 0.1291
+ }
+}
