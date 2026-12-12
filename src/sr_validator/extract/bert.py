@@ -295,12 +295,6 @@ def train(set_dir: Path, train_rows: list[dict], val_rows: list[dict], base: str
           init: Path | None = None) -> dict:
     """train_rows로 학습하고(init이 있으면 그 학습된 모델에서 이어서), 에포크마다 val_rows의 채운 항목 정확도를 재서 가장 좋은 에포크를 out에 저장한다.
     train_seconds는 순수 학습(순전파·역전파) 시간, 검증 시간은 빼고 따로 잰다."""
-    import torch
-    from transformers import (
-        AutoModelForTokenClassification,
-        AutoTokenizer,
-        get_linear_schedule_with_warmup,
-    )
     set_dir, out = Path(set_dir), Path(out)
     check_trainable(set_dir, train_rows + val_rows)
     def _key(r):  # 세트마다 번호가 0001부터라 폴더까지 함께 본다
@@ -308,6 +302,13 @@ def train(set_dir: Path, train_rows: list[dict], val_rows: list[dict], base: str
 
     if {_key(r) for r in train_rows} & {_key(r) for r in val_rows}:
         raise ValueError("학습과 검증 서류가 겹칩니다")
+    # 데이터 검사는 ML 의존성 없이도 먼저 돈다
+    import torch
+    from transformers import (
+        AutoModelForTokenClassification,
+        AutoTokenizer,
+        get_linear_schedule_with_warmup,
+    )
     random.seed(seed)
     torch.manual_seed(seed)
     dev = _device(device)
